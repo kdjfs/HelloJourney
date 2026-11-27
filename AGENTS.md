@@ -14,7 +14,7 @@
 | 线上站点 | **已恢复并全部可公网访问**（2026-11-25）。个人主页、HelloJourney、个人博客都在线 |
 | 公网 DNS | ✅ 已恢复：`@` / `www` / `blog` 三条 A 记录均指向 `39.96.195.78`（公共 DNS 实测可解析） |
 | 服务器 | 已恢复：内容、后端、边车、systemd、nginx 全部就位；仅回环端口 8000/8010 |
-| 游戏作品集 | **已彻底删除且不恢复**（用户明确要求，连备份都没有） |
+| 游戏作品集 | 线上**不提供**（2026-11-18 删干净）；本地重建版 13 个已全部可玩，见 §5.7（仅本地，不上线） |
 | **访问控制** | **HTTP Basic Auth 已开启**：主页 / `hellojourney` / `/api` / 博客 / 8080 全部要求密码，未登录一律 401（用户 `lfw`，凭据在服务器 `/root/basic-auth-credentials.txt`，600 权限）。ACME 校验路径免鉴权，否则证书续不了 |
 | 项目代码 | GitHub `kdjfs/HelloJourney` + 本地 `D:\lfw-code\HelloJourney` |
 
@@ -132,15 +132,22 @@ ssh astrbot-server 'tar czf /root/blog-backup-$(date +%F-%H%M).tgz -C /var/www b
 
 ### 5.7 游戏作品集（仅本地，**不上线**）
 
-原 13 个游戏在 2026-11-18 已彻底删除（无副本）。现在按原清单重做，位置 `D:\lfw-code\youxi-rebuild`：
+13 个游戏已全部本地可玩，位置 `D:\lfw-code\youxi-rebuild`：
 
 ```powershell
 cd D:\lfw-code\youxi-rebuild; node serve.mjs 8081   # http://127.0.0.1:8081/
 ```
 
-- 清单在 `assets/data.js`，每格 `status: "ready" | "todo"`；`ready` 才可点开；
-- 已完成：`goldminer`（黄金矿工，纯 Canvas 单文件）；其余 12 个待重做；
-- **用户明确要求：本地端口先预览，不要上传到域名。**
+- 清单在 `assets/data.js`（`status: ready`）；`games/<id>/index.html` 每个单文件；
+- 来源（重要，避免以后重复劳动）：
+  - **7 个是原版构建产物**，从 `D:\work\zleap` 里找回来的（`goldminer`/`hauntdorm`/`fishfrenzy`/`pigmatch` 在
+    `_workspace\worktrees\*\apps\main\public\apps\` 或 `bug-fix-logs\*\...\apps\main\public\apps\`；
+    `kartrush`/`bombergirl` 在 `_workspace\worktrees\avatar-dev6-web\apps\main\public\apps\`；
+    `voxelcraft` 在 `zleap-web\apps\main\public\apps\`）；
+  - 这 7 个依赖平台注入脚本，所以 `games\_shim\`（space-fs / canvas-protocol / computer-capture 等）必须一起保留；
+  - **6 个是重写的**（`xiangqi`/`harborbreak`/`neonstrike`/`pelican`/`doudizhu`/`liferestart`）：zleap 里只有源码
+    （`packages\app-*` 依赖 `@repo/*` monorepo，当地 `node_modules` 未安装，无法直接构建），所以按原玩法单文件重写。
+- **用户明确要求：本地端口预览，不要上传到域名。**
 
 ### 5.5 小红书边车
 
