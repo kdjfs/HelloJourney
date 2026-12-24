@@ -1,10 +1,10 @@
 # HelloJourney
 
+**English** · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md)
+
 > A full-stack AI travel planning workspace for turning a destination, budget, and preferences into an actionable itinerary.
 
 [Repository](https://github.com/kdjfs/HelloJourney) · [GPL-2.0 License](LICENSE)
-
-**HelloJourney** 是一个可验证、可编辑、可局部重新规划、可撤销的 AI Travel Workspace。系统通过原生 Tool Calling 调用地图与天气能力，用结构化输出和 Review Agent 约束行程质量，并提供 **Web 端**（React）和 **微信小程序**（UniApp）体验。
 
 HelloJourney combines a React web client, a Spring Boot service, and a UniApp / WeChat mini-program client. It is designed as a real product workflow: model output is enriched with map data, weather, travel content, structured POIs, and live task progress.
 
@@ -56,7 +56,7 @@ npm ci
 npm run dev
 ```
 
-The web client runs at `http://localhost:5173`; the service defaults to `http://localhost:8000`. Configure provider keys and map credentials in `backend/src/main/resources/application.yml`. Keep secrets local and out of Git.
+The web client runs at `http://localhost:5173` and the service defaults to `http://localhost:8000`. See [`application.yml`](backend/src/main/resources/application.yml) for the environment variables used for model and map credentials. Set them locally and keep secrets out of Git.
 
 For a frontend-only walkthrough, use the repository's MSW mock mode with `VITE_USE_MOCK=true`.
 
@@ -70,16 +70,14 @@ uniapp/    Vue 3 cross-platform / WeChat mini-program client
 
 ## Status
 
-This is an active engineering project. The current README documents implemented capabilities and remaining roadmap items; external API credentials are intentionally required for live provider flows.
+HelloJourney is under active development. Live integrations require credentials for the corresponding APIs.
 
 ## Live deployment
 
-The app runs at **<https://liufengwei.com/hellojourney/>** - a sub-path of the owner's personal
-domain, alongside an unrelated blog and game portfolio that share the same nginx instance.
+[HelloJourney](https://liufengwei.com/hellojourney/) runs under a subpath of the owner’s personal domain and requires authentication.
 
-- **`AGENTS.md`** - the single source of truth for AI coding agents (topology, ports, deploy
-  commands, hard constraints, known issues). Codex / Claude Code / Cursor read it automatically.
-- **`docs/INFRA.md`** - the same facts for humans, plus a troubleshooting table.
-- **`docs/DEPLOY-JOURNEY.md`** - from-scratch deployment guide.
-- **`deploy/verify-prod.sh`** - one command to check production still matches those documents:
-  `ssh astrbot-server 'bash -s' < deploy/verify-prod.sh`.
+- [`AGENTS.md`](AGENTS.md) — Architecture, ports, deployment commands, constraints, and known issues for AI coding agents
+- [`docs/INFRA.md`](docs/INFRA.md) — Infrastructure and troubleshooting
+- [`docs/DEPLOY-JOURNEY.md`](docs/DEPLOY-JOURNEY.md) — Deployment guide from scratch
+- [`deploy/verify-prod.sh`](deploy/verify-prod.sh) — Production checks with the configured SSH alias
+  `ssh astrbot-server 'bash -s' < deploy/verify-prod.sh`
