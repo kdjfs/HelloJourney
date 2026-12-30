@@ -12,6 +12,7 @@ import com.hellojourney.model.llm.LlmMessage;
 import com.hellojourney.model.llm.LlmUsage;
 import com.hellojourney.model.vo.review.TripReviewResult;
 import com.hellojourney.service.LlmService;
+import com.hellojourney.service.PlanAttractionEnricher;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -30,15 +31,18 @@ public class StructuredTripPlanService {
     private final TripPlanJsonSchemaValidator schemaValidator;
     private final TripReviewAgent reviewAgent;
     private final AppSettings appSettings;
+    private final PlanAttractionEnricher planAttractionEnricher;
 
     public StructuredTripPlanService(LlmService llmService, ObjectMapper objectMapper,
                                      TripPlanJsonSchemaValidator schemaValidator,
-                                     TripReviewAgent reviewAgent, AppSettings appSettings) {
+                                     TripReviewAgent reviewAgent, AppSettings appSettings,
+                                     PlanAttractionEnricher planAttractionEnricher) {
         this.llmService = llmService;
         this.objectMapper = objectMapper;
         this.schemaValidator = schemaValidator;
         this.reviewAgent = reviewAgent;
         this.appSettings = appSettings;
+        this.planAttractionEnricher = planAttractionEnricher;
     }
 
     public StructuredTripPlanResult generate(TripRequest request, String researchContext,
@@ -107,6 +111,13 @@ public class StructuredTripPlanService {
         }
         try {
             TripPlan plan = objectMapper.treeToValue(json, TripPlan.class);
+            // 先把 LLM 写的景点名落到真实地图 POI（poi_id/坐标/图片），再交给 Review；
+            // 否则 Review 永远只能给出 poi_needs_verification，前端也只能靠猜图。
+            try {
+                planAttractionEnricher.enrich(plan);
+            } catch (RuntimeException exception) {
+                log.warn("plan_enrichment_skipped type={}", exception.getClass().getSimpleName());
+            }
             TripReviewResult review = reviewAgent.review(plan, request);
             if (!review.pass()) {
                 return new ValidationOutcome(null, review,

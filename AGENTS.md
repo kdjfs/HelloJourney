@@ -35,7 +35,7 @@ HelloJourney（智途星旅）——AI 旅行规划 Web 应用：
 | 后端 | Spring Boot 3.2.5 (Java 17) + OkHttp | 8000（线上，仅回环）/ 8001（本地） |
 | 小红书边车 | Python 3 + PyExecJS + Node（签名） | 8010（线上，仅回环） |
 
-核心链路：生成行程 → `TripPlannerAgent`（并行拉 POI/天气/酒店/小红书笔记）→ `StructuredTripPlanService`（LLM 一次性输出整份 JSON + 校验修复）→ 结果页（地图/图片/知识图谱/编辑/AI 助手）。
+核心链路：生成行程 → `TripPlannerAgent`（并行拉 POI/天气/酒店/小红书笔记）→ `StructuredTripPlanService`（LLM 一次性输出整份 JSON + 校验修复 + `PlanAttractionEnricher` 落地景点 POI/图片）→ 结果页（地图/图片/知识图谱/编辑/AI 助手/**点开景点卡片看小红书攻略**）。
 
 ---
 
@@ -106,11 +106,17 @@ ssh astrbot-server 'rm -rf /var/www/youxi/hellojourney/* \
 
 校验：产物里必须是 `/hellojourney/assets/...`，且**不能**出现 `127.0.0.1:8001`。
 
-### 5.3 个人主页
+### 5.3 个人主页（已迁移）
+
+首页、游戏作品集与登录闸门已迁到 `D:\lfw-code\liufengwei-site`，部署入口：
 
 ```bash
-scp deploy/landing-page/index.html astrbot-server:/var/www/youxi/index.html
+cd /d/lfw-code/liufengwei-site
+powershell -ExecutionPolicy Bypass -File deploy/deploy.ps1
 ```
+
+`deploy/landing-page/index.html` 只保留一份镜像，**不要再直接 scp 覆盖**；nginx 的访问控制
+已从 Basic Auth 换成 `lfw-gate`（3 次失败锁定），旧的 `deploy/nginx-liufengwei.conf` 仅供追溯。
 
 ### 5.4 博客（astro-koharu）
 
@@ -174,7 +180,7 @@ ssh astrbot-server 'nginx -t && systemctl reload nginx'
 | 变量 | 作用 | 注意 |
 |---|---|---|
 | `LLM_ACTIVE_PROVIDER=siliconflow` | 大模型供应商 | — |
-| `LLM_SILICONFLOW_API_KEY` | 硅基流动 Key | — |
+| `LLM_SILICONFLOW_API_KEY` | 硅基流动 Key | 当前 key id `1dd3f3b2`（2026-12-09 轮换，旧 `sk-bayfgb…` 已替换）；改完必须 `systemctl restart hellojourney-backend`，值同时存在服务器 `/etc/hellojourney/env` 与本地 `.env`、`backend/data/runtime_settings.json` |
 | `LLM_SILICONFLOW_MODEL` | `deepseek-ai/DeepSeek-V3` | 4B/7B 小模型会反复修复到超时 |
 | `LLM_TIMEOUT` / `AGENT_STRUCTURED_TIMEOUT_SECONDS` | 单次 / 整份 JSON 超时（240） | 分开设置 |
 | `AMAP_API_KEY` | 高德 **Web 服务** Key | **必须关闭「数字签名」**，否则 `infoCode=10007`、图片全变插画 |
@@ -208,18 +214,29 @@ backend\run-backend-dev.cmd     # 8001，自动加载仓库根 .env
 cd frontend && npm run dev      # 5173
 ```
 
-校验：`npx tsc -b` → `npx eslint src` → `npx vitest run`（19 文件 / 82 用例）→ `npx vite build`；
-后端 `mvn -o test`（175 用例）。
+校验：`npx tsc -b` → `npx eslint src` → `npx vitest run`（21 文件 / 95 用例，`testTimeout` 已放宽到 20s：Windows + jsdom 并行时 antd 表单用例会超过 10s）→ `npx vite build`；
+后端 `mvn -o test`（190 用例）。
 
 ---
 
 ## 9. 已知问题
 
-1. **2 天以上行程，结构化生成可能跑很久**（实测 > 10 分钟）；任务超时（600s）不会打断正在进行的 LLM 调用。优化方向：减少小红书笔记数量/正文长度、下调 `LLM_TIMEOUT`。
-2. 小红书 cookie 会过期（`code=300011`），需重新登录复制含 `web_session` 的 Cookie，只重启 `hellojourney-xhs`。
-3. 小红书搜索不再 SSR（`feeds` 恒空），必须走签名边车；node 12 会报 `window.mnsv2 is not a function`。
-4. 高德图片只覆盖有 POI 照片的景点，长尾靠小红书实拍兜底，再失败才显插画。
-5. `mockServiceWorker.js` 会被打进 `dist`（无害但多余）。
+1. **生成耗时**（2026-12-09 公网链路实测）：1 天 ≈ 110~155s（含景点核驗）；11-27 实测 1 天 ≈ 262s、2 天 ≈ 282s、3 天 ≈ 340s。任务超时（600s）不会打断正在进行的 LLM 调用。展示建议 1~3 天。
+2. **地图 provider 链按 Key 自动选择**（2026-12-09）：`MapDispatcher` 只把配了 Key 的服务放进链路（google → tencent → amap），线上只配高德、**不配腾讯 Key**，所以不会再出现"先打腾讯失败再降级高德"的空转。`trip_planner_initialized mapProvider=amap` 才算正常。
+3. 高德个人 Key 的 QPS 很低：连续 4~5 次调用就返回 `CUQPS_HAS_EXCEEDED_THE_LIMIT`，而规划链路会连续解析几十个景点。`AmapMapService` 已把所有高德请求串行限速（400ms/次）+ 限流退避重试，不要再并发调用高德。
+4. **长尾地名**（京杭大运河、净慈寺）：`/v3/geocode/geo` 会返回 `status=0 ENGINE_RESPONSE_DATA_ERROR`，`AmapMapService.geocode` 现已自动降级到 `/v5/place/text` POI 搜索取坐标，日志出现"地理编码经 POI 搜索兜底成功"即生效。
+5. **景点 poi_id / image_url 在生成时回填**（2026-12-09）：`PlanAttractionEnricher` 在 Review 之前把 LLM 写的景点名匹配到真实高德 POI（名称匹配 + 行政区/公司类同名 POI 排除），回填 `poi_id`/坐标/地址/封面图并标 `verification_status=verified`（source=`map_api`，provider 取当前地图 provider）。匹配不到就保持 `ai_suggested`，前端继续显示"待核实"。整轮核驗有 25s 预算与 1 小时 POI 缓存，失败只降级不报错。
+6. **天气来源标签**：高德/腾讯返回的真实预报现在标 `source=map_api`、`provider=amap|tencent`、`verification_status=live_weather`；`WeatherInfo` 的 `ai/deepseek/ai_suggested` 默认值只应出现在 LLM 编的未来天气上。
+7. 小红书 cookie 会过期（`code=300011`），需重新登录复制含 `web_session` 的 Cookie，只重启 `hellojourney-xhs`。
+8. 小红书搜索不再 SSR（`feeds` 恒空），必须走签名边车；node 12 会报 `window.mnsv2 is not a function`。
+9. 高德图片只覆盖有 POI 照片的景点，长尾靠小红书实拍兜底，再失败才显插画。
+10. `mockServiceWorker.js` 会被打进 `dist`（无害但多余）。
+11. **景点小红书攻略抽屉**（2026-12-10）：结果页点开任意景点卡（概览页整卡 / 每日行程的「小红书攻略」按钮）→ 抽屉里展示该景点的小红书真实笔记。接口 `GET /api/poi/xhs-notes?name=&city=`（列表缓存 30 分钟、最多 12 条）、`GET /api/poi/xhs-note?id=&token=`（详情缓存 2 小时）、`GET /api/poi/xhs-comments?id=&token=`（热门评论 5 条，缓存 1 小时，边车走签名 GET `/api/sns/web/v2/comment/page`）；图片一律走 `GET /api/poi/xhs-image?url=<小红书CDN直链>` 代理（只放行 `xhscdn.com` / `xiaohongshu.com`，带 Referer，6 小时字节缓存）。笔记正文在 `XhsNoteRichText` 里做轻量富文本（话题标签/小标题/项目符号/「📍 地址：」信息行），详情图片可点开大图预览。
+    - **小红书搜索风控（HTTP 461）**：搜索接口被限时 `success=true + items=[]`，必须靠 HTTP 状态区分。现在 461 → `XhsFetchError` → 接口返回 `code=XHS_SEARCH_LIMITED`，抽屉显示「临时限制」提示；同时**进程级冷却 10 分钟**（期间不再打小红书）、攻略搜索全局串行 + 最小 1.2s 间隔、空结果只缓存 2 分钟。用户更新 Cookie 会清冷却。
+    - **快照兜底**：搜到的笔记会落盘到 `data/xhs_guides/<城市>_<景点>.json`（7 天内直接回放、30 天兜底），搜索被风控/为空时优先回放上次成功的快照，重启后仍在。
+    - **「只搜一次」缓存策略**（2026-12-13）：浏览器 `localStorage hj.xhs.notes.v1` 缓存 7 天（最多 80 条，空结果不落盘），服务端快照 7 天内**完全不请求小红书**；只有用户点「刷新/重新获取」才带 `refresh=true` 真正重搜。接口对 Cookie 过期（`code=-100` / 300011 / 「登录已过期」）返回 `XHS_COOKIE_EXPIRED`，抽屉提示去设置更新。
+    - 前端**悬停预热**有防抖 400ms + 每分钟 3 次配额，避免把搜索打出风控。
+12. **AI 助手图标可换皮肤**（2026-12-10）：`AILogo` 支持 6 种「星旅」图形（`compass`/`chatPeak`/`plane`/`pinStar`/`starCluster`/`foldedMap`），**默认 `starCluster`（05 星群向导，用户指定）**；设置页「AI 助手图标」面板可选择，偏好存在 localStorage `hj.ai.logo.variant`（每个浏览器各自生效），悬浮按钮/聊天面板/知识图谱 logo 同步切换。悬浮按钮已从蓝色渐变改为松绿渐变。全部方案与对比见 [`docs/design/ai-icon/gallery.html`](docs/design/ai-icon/gallery.html)。
 
 ---
 
@@ -231,3 +248,4 @@ cd frontend && npm run dev      # 5173
 - [`deploy/landing-page/index.html`](deploy/landing-page/index.html)：个人主页源码
 - [`deploy/nginx-liufengwei.conf`](deploy/nginx-liufengwei.conf)：线上 nginx 配置
 - [`deploy/verify-prod.sh`](deploy/verify-prod.sh)：一条命令核对线上状态
+- [`docs/design/ai-icon/gallery.html`](docs/design/ai-icon/gallery.html)：AI 助手图标 6 方案对比（截图 `gallery.png` 同目录）

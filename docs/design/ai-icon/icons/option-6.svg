@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" role="img" aria-label="手账折图">
+  <title>手账折图</title>
+  <g stroke="#ffffff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M2.8 6.6 8.6 4.5l6.8 2.1 5.8-2.1v12.7l-5.8 2.1-6.8-2.1-5.8 2.1V6.6Z"/>
+    <path d="M8.6 4.5v12.7M15.4 6.6v12.7"/>
+  </g>
+  <path fill="#ffffff" d="M12 9.25C12.35 10.55 13.35 11.55 14.65 11.9C13.35 12.25 12.35 13.25 12 14.55C11.65 13.25 10.65 12.25 9.35 11.9C10.65 11.55 11.65 10.55 12 9.25Z"/>
+</svg>

@@ -8,6 +8,7 @@ import {
   EnvironmentOutlined,
   HolderOutlined,
   PlusOutlined,
+  ReadOutlined,
   RedoOutlined,
   RobotOutlined,
   UndoOutlined,
@@ -23,6 +24,8 @@ interface Props {
   initialPlan: TripPlan
   planId?: string
   onPlanChange: (plan: TripPlan) => void
+  /** 点「小红书攻略」按钮：打开该景点的笔记抽屉 */
+  onOpenGuide?: (attraction: Attraction, city: string) => void
 }
 
 interface EditTarget {
@@ -43,7 +46,7 @@ const emptyAttraction = (name: string): Attraction => ({
   source: 'user',
 })
 
-export default function EditableTripDays({ initialPlan, planId, onPlanChange }: Props) {
+export default function EditableTripDays({ initialPlan, planId, onPlanChange, onOpenGuide }: Props) {
   const { t, i18n } = useTranslation()
   const { state, dispatch, canUndo, canRedo } = useTripWorkspace(initialPlan, planId)
   const [editTarget, setEditTarget] = useState<EditTarget>()
@@ -292,6 +295,16 @@ export default function EditableTripDays({ initialPlan, planId, onPlanChange }: 
                       {item.description && <p>{item.description}</p>}
                     </div>
                     <Space className="attraction-actions" size={4} wrap>
+                      {onOpenGuide && (
+                        <Tooltip title={t('workspace.guide')}>
+                          <Button
+                            aria-label={`${t('workspace.guide')} ${item.name}`}
+                            size="small"
+                            icon={<ReadOutlined />}
+                            onClick={() => onOpenGuide(item, day.city || '')}
+                          />
+                        </Tooltip>
+                      )}
                       <Tooltip title={t('workspace.movePreviousDay')}><Button aria-label={`${t('workspace.movePreviousDay')} ${item.name}`} size="small" icon={<ArrowLeftOutlined />} disabled={dayIndex === 0} onClick={() => dispatch({ type: 'attraction.move', fromDayIndex: dayIndex, attractionIndex, toDayIndex: dayIndex - 1 })} /></Tooltip>
                       <Tooltip title={t('workspace.moveNextDay')}><Button aria-label={`${t('workspace.moveNextDay')} ${item.name}`} size="small" icon={<ArrowRightOutlined />} disabled={dayIndex === state.present.days.length - 1} onClick={() => dispatch({ type: 'attraction.move', fromDayIndex: dayIndex, attractionIndex, toDayIndex: dayIndex + 1 })} /></Tooltip>
                       <Tooltip title={t('workspace.edit')}><Button aria-label={`${t('workspace.edit')} ${item.name}`} size="small" icon={<EditOutlined />} onClick={() => openEditor(dayIndex, attractionIndex)} /></Tooltip>

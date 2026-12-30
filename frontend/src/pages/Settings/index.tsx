@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import {
   ApiOutlined,
   ArrowLeftOutlined,
+  BgColorsOutlined,
   CheckCircleOutlined,
   CloudServerOutlined,
   CompassOutlined,
@@ -20,6 +21,12 @@ import {
   writeMapProvider,
 } from '@/features/map-provider/model/mapProvider'
 import type { MapProvider } from '@/features/map-provider/model/mapProvider'
+import {
+  AI_LOGO_VARIANTS,
+  useAiLogoVariant,
+  writeAiLogoVariant,
+} from '@/features/ai-logo/model/aiLogo'
+import { AILogo } from '@/components/AILogo'
 import { getBackendRuntimeSettings, saveXhsCookie, validateXhsCookie } from '@/services/settingsApi'
 import { getAmapWebJsKey } from '@/utils/env'
 import type { BackendRuntimeSettings, LlmProviderStatus } from '@/types/api'
@@ -154,8 +161,54 @@ function MapBasemapPanel() {
   )
 }
 
-function XhsCookiePanel({ configured, onSaved }: { configured: boolean; onSaved: () => void }) {
+function AiIconPanel() {
   const { t } = useTranslation()
+  const variant = useAiLogoVariant()
+
+  return (
+    <section aria-labelledby="settings-ai-icon-title">
+      <div className="settings-section-title">
+        <BgColorsOutlined aria-hidden="true" />
+        <div>
+          <Typography.Title id="settings-ai-icon-title" level={2}>
+            {t('settings.aiIconTitle')}
+          </Typography.Title>
+          <Typography.Text type="secondary">{t('settings.aiIconSubtitle')}</Typography.Text>
+        </div>
+      </div>
+
+      <Card className="settings-ai-icon-card">
+        <div className="settings-ai-icon-options" role="radiogroup" aria-label={t('settings.aiIconTitle')}>
+          {AI_LOGO_VARIANTS.map((candidate) => {
+            const name = t(`settings.aiIcon.${candidate}`)
+            return (
+              <label
+                key={candidate}
+                className={`settings-ai-icon-option${variant === candidate ? ' is-selected' : ''}`}
+              >
+                <input
+                  type="radio"
+                  name="ai-icon"
+                  value={candidate}
+                  aria-label={name}
+                  checked={variant === candidate}
+                  onChange={() => writeAiLogoVariant(candidate)}
+                />
+                <span className="settings-ai-icon-preview">
+                  <AILogo size={26} variant={candidate} />
+                </span>
+                <span className="settings-ai-icon-name">{name}</span>
+              </label>
+            )
+          })}
+        </div>
+        <p className="settings-basemap-note">{t('settings.aiIconNote')}</p>
+      </Card>
+    </section>
+  )
+}
+
+function XhsCookiePanel({ configured, onSaved }: { configured: boolean; onSaved: () => void }) {  const { t } = useTranslation()
   const [cookie, setCookie] = useState('')
   const [adminToken, setAdminToken] = useState('')
   const [busy, setBusy] = useState<'validate' | 'save' | ''>('')
@@ -405,6 +458,8 @@ function Settings() {
             />
 
             <MapBasemapPanel />
+
+            <AiIconPanel />
 
             <section aria-labelledby="settings-services-title">
               <div className="settings-section-title">

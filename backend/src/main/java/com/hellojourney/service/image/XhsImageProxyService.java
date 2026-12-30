@@ -106,6 +106,34 @@ public class XhsImageProxyService {
     }
 
     /**
+     * 按小红书 CDN 直链代理图片（景点攻略抽屉里的笔记封面 / 笔记大图）。
+     *
+     * <p>只放行 xhscdn.com / xiaohongshu.com 域名，避免变成任意 URL 的开放代理（SSRF）。
+     * 直链带 Referer 校验，服务端补 Referer 后回吐字节流，并做 6 小时字节缓存。</p>
+     */
+    public Optional<ImagePayload> loadImageByUrl(String url) {
+        if (url == null || url.isBlank() || url.length() > 2048) {
+            return Optional.empty();
+        }
+        String target = url.trim();
+        if (!isAllowedHost(target)) {
+            log.debug("xhs_image_host_rejected host={}", target.length() > 80 ? target.substring(0, 80) : target);
+            return Optional.empty();
+        }
+
+        String key = "url|" + target;
+        CacheEntry cached = cache.get(key);
+        if (cached != null && cached.isAlive()) {
+            return Optional.of(new ImagePayload(cached.bytes(), cached.contentType()));
+        }
+
+        Optional<ImagePayload> downloaded = download(target);
+        downloaded.ifPresent(payload ->
+                cache.put(key, new CacheEntry(payload.bytes(), payload.contentType(), Instant.now().plus(CACHE_TTL))));
+        return downloaded;
+    }
+
+    /**
      * 解析某个景点在小红书上的首图直链（带短时缓存）。
      * 供图片 Provider 判断「这个景点到底有没有小红书图」，同时被 {@link #loadImage} 复用。
      */

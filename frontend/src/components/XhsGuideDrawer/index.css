@@ -1,0 +1,455 @@
+/* ==========================================================================
+   景点小红书攻略抽屉
+   来源标识用小红色胶囊，其余沿用站点「暖纸白 + 松绿」令牌，避免和主色打架。
+   ========================================================================== */
+
+.xhs-drawer .ant-drawer-header {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--hj-border-soft);
+}
+
+.xhs-drawer .ant-drawer-body {
+  background: var(--hj-surface-2);
+}
+
+.xhs-drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.xhs-drawer-brand {
+  flex: none;
+  padding: 3px 9px;
+  border-radius: var(--hj-r-pill);
+  background: #fdecee;
+  color: #c6303f;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.xhs-drawer-attraction {
+  overflow: hidden;
+  color: var(--hj-text);
+  font-size: 16px;
+  font-weight: 650;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xhs-drawer-city {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--hj-border);
+  border-radius: var(--hj-r-pill);
+  color: var(--hj-text-2);
+  font-size: 11px;
+}
+
+.xhs-drawer-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 2px;
+  border: 0;
+  background: none;
+  color: var(--hj-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xhs-drawer-back:hover {
+  color: var(--hj-primary-strong);
+}
+
+.xhs-drawer-lead {
+  margin: 0 0 14px;
+  color: var(--hj-text-2);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.xhs-drawer-count {
+  margin-left: 8px;
+  color: var(--hj-text-muted);
+  font-size: 12px;
+}
+
+.xhs-drawer-refresh {
+  margin-left: 10px;
+  padding: 2px 8px;
+  border: 1px solid var(--hj-border);
+  border-radius: var(--hj-r-pill);
+  background: var(--hj-surface);
+  color: var(--hj-primary);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.xhs-drawer-refresh:hover {
+  border-color: var(--hj-primary);
+  background: var(--hj-primary-soft);
+}
+
+.xhs-note-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.xhs-note-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--hj-border);
+  border-radius: var(--hj-r-md);
+  background: var(--hj-surface);
+  box-shadow: var(--hj-shadow-xs);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.xhs-note-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--hj-border-strong);
+  box-shadow: var(--hj-shadow);
+}
+
+.xhs-note-card:focus-visible {
+  outline: 2px solid var(--hj-primary-ring);
+  outline-offset: 2px;
+}
+
+.xhs-note-card.is-skeleton {
+  padding: 10px;
+  cursor: default;
+}
+
+.xhs-skeleton-image {
+  width: 100%;
+  height: 118px;
+  border-radius: var(--hj-r-sm);
+  overflow: hidden;
+}
+
+.xhs-note-cover {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  background: var(--hj-surface-3);
+}
+
+.xhs-note-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.xhs-note-title {
+  display: -webkit-box;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--hj-text);
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.xhs-note-desc {
+  display: -webkit-box;
+  padding: 0 12px;
+  overflow: hidden;
+  color: var(--hj-text-muted);
+  font-size: 12px;
+  line-height: 1.6;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.xhs-note-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 12px 12px;
+  color: var(--hj-text-faint);
+  font-size: 11.5px;
+}
+
+.xhs-drawer-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 36px 16px;
+  border: 1px dashed var(--hj-border-strong);
+  border-radius: var(--hj-r-md);
+  background: var(--hj-surface);
+  text-align: center;
+}
+
+.xhs-drawer-state p {
+  margin: 0;
+  color: var(--hj-text-2);
+  font-size: 13px;
+}
+
+.xhs-drawer-state-icon {
+  font-size: 20px;
+}
+
+.xhs-drawer-state-hint {
+  color: var(--hj-text-muted) !important;
+  font-size: 12px !important;
+}
+
+/* 空结果：给「重新获取」+「去小红书搜」两个出口，并说明限流可能 */
+.xhs-empty-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.xhs-empty-link {
+  color: var(--hj-primary);
+  font-size: 12.5px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.xhs-empty-link:hover {
+  text-decoration: underline;
+}
+
+.xhs-empty-hint {
+  max-width: 360px;
+  margin: 0 auto;
+  color: var(--hj-text-faint);
+  font-size: 11.5px;
+  line-height: 1.65;
+  text-align: center;
+}
+
+.xhs-drawer-footnote {
+  margin: 18px 0 0;
+  color: var(--hj-text-faint);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+
+/* ---------- 笔记详情 ---------- */
+.xhs-note-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.xhs-detail-gallery {
+  display: flex;
+  gap: 10px;
+  padding-bottom: 6px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+
+.xhs-detail-gallery .ant-image {
+  flex: 0 0 82%;
+  width: 82%;
+  overflow: hidden;
+  border-radius: var(--hj-r-md);
+  background: var(--hj-surface-3);
+  scroll-snap-align: start;
+  cursor: zoom-in;
+}
+
+.xhs-detail-image {
+  width: 100% !important;
+  object-fit: cover;
+  border-radius: var(--hj-r-md);
+}
+
+.xhs-detail-title {
+  margin: 0;
+  color: var(--hj-text);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.xhs-detail-meta {
+  display: flex;
+  gap: 12px;
+  color: var(--hj-text-muted);
+  font-size: 12.5px;
+}
+
+/* ---------- 富文本正文 ---------- */
+.xhs-rich {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--hj-text-2);
+  font-size: 14px;
+  line-height: 1.85;
+  word-break: break-word;
+}
+
+.xhs-rich-heading {
+  margin: 6px 0 0;
+  color: var(--hj-text);
+  font-size: 14.5px;
+  font-weight: 700;
+  line-height: 1.6;
+}
+
+.xhs-rich-paragraph {
+  margin: 0;
+}
+
+.xhs-rich-label {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 12px;
+  border-left: 3px solid var(--hj-primary);
+  border-radius: 0 var(--hj-r-sm) var(--hj-r-sm) 0;
+  background: var(--hj-primary-soft);
+}
+
+.xhs-rich-label__name {
+  flex: none;
+  color: var(--hj-primary-strong);
+  font-weight: 650;
+}
+
+.xhs-rich-label__value {
+  color: var(--hj-text-2);
+}
+
+.xhs-rich-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.xhs-rich-list li::marker {
+  color: var(--hj-primary);
+}
+
+.xhs-rich-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.xhs-rich-tag {
+  padding: 2px 9px;
+  border-radius: var(--hj-r-pill);
+  background: var(--hj-surface-3);
+  color: var(--hj-info);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- 热门评论 ---------- */
+.xhs-comments {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--hj-border);
+}
+
+.xhs-comments-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 0;
+  color: var(--hj-text);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.xhs-comments-title span {
+  color: var(--hj-text-faint);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.xhs-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.xhs-comment {
+  padding: 10px 12px;
+  border-radius: var(--hj-r-sm);
+  background: var(--hj-surface-2);
+}
+
+.xhs-comment-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--hj-text-muted);
+  font-size: 11.5px;
+}
+
+.xhs-comment-author {
+  color: var(--hj-text-2);
+  font-weight: 650;
+}
+
+.xhs-comment-content {
+  margin: 0;
+  color: var(--hj-text-2);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.xhs-detail-link {
+  align-self: flex-start;
+  padding: 7px 14px;
+  border-radius: var(--hj-r-pill);
+  background: var(--hj-primary-soft);
+  color: var(--hj-primary);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.xhs-detail-link:hover {
+  background: var(--hj-primary);
+  color: var(--hj-text-invert);
+}
+
+@media (max-width: 640px) {
+  .xhs-drawer .ant-drawer-content-wrapper {
+    width: 100vw !important;
+    max-width: 100vw;
+  }
+
+  .xhs-note-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -270,3 +270,58 @@ export interface AttractionPhotoResponse {
   message: string
   data: AttractionImageResult
 }
+
+/** 景点攻略：小红书笔记（列表项） */
+export interface XhsNote {
+  id: string
+  title: string
+  desc: string
+  /** 小红书 CDN 直链，展示时必须走 /api/poi/xhs-image?url= 代理 */
+  cover: string
+  author: string
+  likes: string
+  note_type?: string
+  xsec_token?: string
+  note_url: string
+}
+
+export interface XhsNotesResponse {
+  success: boolean
+  message?: string
+  code?: string
+  data?: {
+    attraction: string
+    city: string
+    notes: XhsNote[]
+  }
+}
+
+export interface XhsNoteDetail {
+  id: string
+  title: string
+  desc: string
+  author: string
+  likes: string
+  images: string[]
+  note_url: string
+}
+
+export interface XhsNoteDetailResponse {
+  success: boolean
+  message?: string
+  code?: string
+  data?: XhsNoteDetail
+}
+
+export interface XhsComment {
+  id: string
+  content: string
+  author: string
+  likes: string
+}
+
+export interface XhsCommentsResponse {
+  success: boolean
+  message?: string
+  data?: { comments: XhsComment[] }
+}

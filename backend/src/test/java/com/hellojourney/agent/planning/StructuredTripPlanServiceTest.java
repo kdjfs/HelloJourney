@@ -6,6 +6,7 @@ import com.hellojourney.model.llm.LlmChatRequest;
 import com.hellojourney.model.llm.LlmChatResult;
 import com.hellojourney.model.llm.LlmUsage;
 import com.hellojourney.service.LlmService;
+import com.hellojourney.service.PlanAttractionEnricher;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -28,6 +29,9 @@ class StructuredTripPlanServiceTest {
     @Mock
     private LlmService llmService;
 
+    @Mock
+    private PlanAttractionEnricher planAttractionEnricher;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
     private AppSettings settings;
     private StructuredTripPlanService service;
@@ -38,7 +42,7 @@ class StructuredTripPlanServiceTest {
         settings = new AppSettings();
         TripPlanJsonSchemaValidator schemaValidator = new TripPlanJsonSchemaValidator(objectMapper);
         service = new StructuredTripPlanService(llmService, objectMapper, schemaValidator,
-                new TripReviewAgent(), settings);
+                new TripReviewAgent(), settings, planAttractionEnricher);
         validJson = objectMapper.writeValueAsString(PlanningTestData.plan());
     }
 

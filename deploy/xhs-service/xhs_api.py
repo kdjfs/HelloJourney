@@ -24,11 +24,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import requests  # noqa: E402
-from sign_util import generate_request_params, generate_x_b3_traceid  # noqa: E402
+from sign_util import generate_request_params, generate_x_b3_traceid, splice_str  # noqa: E402
 
 BASE_URL = "https://edith.xiaohongshu.com"
 SEARCH_API = "/api/sns/web/v1/search/notes"
 FEED_API = "/api/sns/web/v1/feed"
+COMMENT_APIS = (
+    "/api/sns/web/v2/comment/page",
+    "/api/sns/web/v1/comment/page",
+)
 PORT = int(os.environ.get("XHS_SERVICE_PORT", "8010"))
 
 _session = requests.Session()
@@ -54,9 +58,14 @@ def call_api(api: str, payload: dict, cookie: str) -> dict:
         timeout=20,
     )
     try:
-        return response.json()
+        result = response.json()
     except Exception:
-        return {"success": False, "code": response.status_code, "msg": response.text[:200]}
+        result = {"success": False, "code": response.status_code, "msg": response.text[:200]}
+    # 小红书风控会用 461 表示「需要人机验证」，body 却仍是 success=true / items=[]，
+    # 把 HTTP 状态带上去，Java 侧才能把它和「真的没有笔记」区分开。
+    if isinstance(result, dict):
+        result.setdefault("httpStatus", response.status_code)
+    return result
 
 
 def search(keyword: str, page: int, size: int) -> dict:
@@ -172,6 +181,60 @@ def note_raw(note_id: str, xsec_token: str) -> dict:
     return call_api(FEED_API, payload, cookie)
 
 
+def comments(note_id: str, xsec_token: str) -> dict:
+    """笔记评论（首页，按接口默认排序）；返回精简字段，评论内容归原作者所有。"""
+    cookie = cookie_string()
+    if not cookie:
+        return {"success": False, "code": "NO_COOKIE", "msg": "XHS_COOKIE 未配置"}
+    params = {
+        "note_id": note_id,
+        "cursor": "",
+        "top_comment_id": "",
+        "image_formats": "jpg,webp,avif",
+        "xsec_token": xsec_token,
+    }
+    last_error = None
+    result = None
+    for api in COMMENT_APIS:
+        api_with_query = splice_str(api, params)
+        headers, cookies, _ = generate_request_params(cookie, api_with_query, "", "GET")
+        try:
+            response = _session.get(
+                BASE_URL + api_with_query,
+                headers=headers,
+                cookies=cookies,
+                timeout=20,
+            )
+            result = response.json()
+        except Exception as error:  # 网络/解析异常都要回可读信息，由 Java 侧兜底
+            last_error = {"success": False, "code": "REQUEST_FAILED",
+                          "msg": "%s: %s" % (type(error).__name__, str(error)[:120])}
+            continue
+        if result.get("success"):
+            break
+        last_error = {"success": False, "code": result.get("code"), "msg": result.get("msg")}
+
+    if result is None or not result.get("success"):
+        return last_error or {"success": False, "code": "UNKNOWN", "msg": "没有拿到评论数据"}
+
+    data = result.get("data") or {}
+    items = []
+    for comment in data.get("comments") or []:
+        user = comment.get("user_info") or {}
+        content = (comment.get("content") or "").strip()
+        if not content:
+            continue
+        items.append({
+            "id": comment.get("id") or "",
+            "content": content[:400],
+            "author": user.get("nickname") or "",
+            "likes": comment.get("like_count") or "",
+            "time": comment.get("create_time") or "",
+            "subComments": len(comment.get("sub_comments") or []),
+        })
+    return {"success": True, "items": items, "hasMore": bool(data.get("has_more"))}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "XhsService/1.0"
 
@@ -221,6 +284,13 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(400, {"success": False, "msg": "id 必填"})
                     return
                 self._json(200, note_detail(note_id, token))
+            elif parsed.path == "/comments":
+                note_id = (query.get("id") or [""])[0].strip()
+                token = (query.get("token") or [""])[0].strip()
+                if not note_id:
+                    self._json(400, {"success": False, "msg": "id 必填"})
+                    return
+                self._json(200, comments(note_id, token))
             else:
                 self._json(404, {"success": False, "msg": "not found"})
         except Exception as error:  # 签名器异常也要给出可读信息

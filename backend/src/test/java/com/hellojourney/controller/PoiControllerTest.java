@@ -4,6 +4,7 @@ import com.hellojourney.config.AppSettings;
 import com.hellojourney.service.GoogleMapService;
 import com.hellojourney.service.MapDispatcher;
 import com.hellojourney.service.TencentMapService;
+import com.hellojourney.service.XhsService;
 import com.hellojourney.service.image.AttractionImageService;
 import com.hellojourney.service.image.XhsImageProxyService;
 import com.hellojourney.util.TestDataFactory;
@@ -37,6 +38,9 @@ class PoiControllerTest {
     /** PoiController 新增了小红书图片代理依赖；@WebMvcTest 不装配 @Service，必须显式 mock */
     @MockBean
     private XhsImageProxyService xhsImageProxyService;
+
+    @MockBean
+    private XhsService xhsService;
 
     @MockBean
     private AppSettings appSettings;

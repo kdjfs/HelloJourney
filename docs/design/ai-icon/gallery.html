@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1400">
+<title>智途星旅 HelloJourney · AI 助手图标方案</title>
+<style>
+  :root{
+    --pine:#12695c;
+    --pine-deep:#0b4d43;
+    --clay:#d2673f;
+    --paper:#f6f3ec;
+    --paper-soft:#fbf9f3;
+    --ink:#1b2a2f;
+    --muted:#687771;
+    --line:rgba(27,42,47,.12);
+    --line-soft:rgba(27,42,47,.08);
+    --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong","SimSun","Georgia",serif;
+    --sans:"Inter","Segoe UI","PingFang SC","Microsoft YaHei",-apple-system,BlinkMacSystemFont,sans-serif;
+    --mono:"SFMono-Regular","Cascadia Mono","Consolas","Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    width:1400px;
+    color:var(--ink);
+    font-family:var(--sans);
+    background:
+      radial-gradient(920px 520px at 8% 0%, rgba(210,103,63,.075), transparent 62%),
+      radial-gradient(1100px 640px at 96% 10%, rgba(18,105,92,.10), transparent 66%),
+      var(--paper);
+    -webkit-font-smoothing:antialiased;
+    text-rendering:geometricPrecision;
+  }
+  .svg-defs{position:absolute;width:0;height:0;overflow:hidden}
+  .page{
+    width:1400px;
+    padding:52px 64px 58px;
+  }
+
+  /* ---------- topbar ---------- */
+  .topbar{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding-bottom:18px;
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-mark{
+    width:34px;height:34px;border-radius:50%;
+    display:grid;place-items:center;
+    background:var(--pine-deep);
+    color:#f6f3ec;
+  }
+  .brand-name{
+    font-family:var(--serif);
+    font-size:17px;
+    letter-spacing:.08em;
+    font-weight:700;
+  }
+  .brand-name em{
+    display:block;
+    margin-top:3px;
+    font-family:var(--sans);
+    font-style:normal;
+    font-size:8.5px;
+    font-weight:600;
+    letter-spacing:.28em;
+    color:var(--muted);
+  }
+  .doc-meta{
+    text-align:right;
+    font-family:var(--mono);
+    font-size:9.5px;
+    line-height:1.7;
+    letter-spacing:.13em;
+    color:#79857f;
+  }
+  .doc-meta strong{color:var(--pine);font-weight:600}
+
+  /* ---------- hero ---------- */
+  .hero{
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 366px;
+    gap:66px;
+    align-items:end;
+    padding:42px 0 42px;
+  }
+  .eyebrow{
+    display:flex;align-items:center;gap:11px;
+    font-family:var(--mono);
+    font-size:9.5px;
+    letter-spacing:.19em;
+    color:var(--clay);
+    text-transform:uppercase;
+  }
+  .eyebrow .rule{display:block;width:34px;height:1px;background:var(--clay);opacity:.65}
+  h1{
+    margin:15px 0 16px;
+    font-family:var(--serif);
+    font-size:78px;
+    line-height:1.06;
+    letter-spacing:.075em;
+    font-weight:700;
+    color:var(--ink);
+  }
+  h1 .period{color:var(--clay);letter-spacing:0}
+  .deck{
+    margin:0 0 17px;
+    font-family:var(--serif);
+    font-size:19px;
+    line-height:1.78;
+    letter-spacing:.035em;
+    color:#2f403c;
+  }
+  .lede{
+    max-width:680px;
+    margin:0;
+    font-size:12.5px;
+    line-height:1.9;
+    letter-spacing:.025em;
+    color:var(--muted);
+  }
+  .hero-spec{align-self:stretch;display:flex;align-items:flex-end}
+  .spec-card{
+    width:100%;
+    padding:22px 23px 20px;
+    border-radius:22px;
+    background:rgba(255,253,247,.72);
+    border:1px solid rgba(18,105,92,.16);
+    box-shadow:0 26px 54px -40px rgba(27,42,47,.38);
+    backdrop-filter:blur(4px);
+  }
+  .spec-top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding-bottom:17px;border-bottom:1px solid var(--line-soft)}
+  .spec-kicker{font-family:var(--mono);font-size:8.5px;letter-spacing:.16em;color:var(--muted)}
+  .spec-title{margin-top:6px;font-family:var(--serif);font-size:16px;letter-spacing:.05em}
+  .hero-fab{
+    flex:0 0 auto;
+    width:56px;height:56px;border-radius:50%;
+    display:grid;place-items:center;
+    color:#fff;
+    background:linear-gradient(135deg,#12695c,#0b4d43);
+    box-shadow:0 14px 30px -12px rgba(11,77,67,.55);
+  }
+  .swatches{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:8px;
+    padding:15px 0 14px;
+    border-bottom:1px solid var(--line-soft);
+  }
+  .swatch{display:flex;flex-direction:column;align-items:flex-start;gap:7px}
+  .swatch i{
+    display:block;width:27px;height:27px;border-radius:50%;
+    border:1px solid rgba(27,42,47,.12);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.18);
+  }
+  .swatch span{font-family:var(--mono);font-size:7.5px;line-height:1.35;letter-spacing:.03em;color:#7d8984}
+  .spec-list{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin-top:15px}
+  .spec-item span{display:block;font-family:var(--mono);font-size:7.5px;letter-spacing:.12em;color:#8b9691;margin-bottom:3px}
+  .spec-item strong{display:block;font-size:10.5px;font-weight:600;letter-spacing:.02em;color:#34433e;line-height:1.45}
+  .spec-item code{font-family:var(--mono);font-size:9px;color:var(--pine-deep)}
+
+  /* ---------- legend ---------- */
+  .legend{
+    display:flex;align-items:center;gap:26px;
+    padding:13px 2px;
+    border-top:1px solid var(--line);
+    border-bottom:1px solid var(--line);
+    font-size:10px;
+    letter-spacing:.05em;
+    color:#63726c;
+  }
+  .legend-title{
+    font-family:var(--mono);
+    font-size:8.5px;
+    letter-spacing:.18em;
+    color:var(--ink);
+  }
+  .legend-item{display:flex;align-items:center;gap:7px}
+  .legend-dot{display:block;width:11px;height:11px;border-radius:50%;border:1px solid rgba(27,42,47,.18)}
+  .legend-dot.paper{background:#f6f3ec}
+  .legend-dot.ink{background:#1b2a2f}
+  .legend-dot.pine{background:linear-gradient(135deg,#12695c,#0b4d43)}
+  .legend-note{margin-left:auto;font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:#8a9590}
+
+  /* ---------- section head ---------- */
+  .section-head{
+    display:grid;
+    grid-template-columns:132px minmax(0,1fr) 400px;
+    align-items:baseline;
+    gap:20px;
+    padding:38px 0 8px;
+  }
+  .section-head .index{
+    font-family:var(--mono);
+    font-size:9px;
+    letter-spacing:.18em;
+    color:var(--clay);
+  }
+  .section-head h2{
+    margin:0;
+    font-family:var(--serif);
+    font-size:31px;
+    font-weight:700;
+    letter-spacing:.07em;
+  }
+  .section-head p{
+    margin:0;
+    font-size:11px;
+    line-height:1.75;
+    letter-spacing:.02em;
+    color:var(--muted);
+    text-align:right;
+  }
+
+  /* ---------- option rows ---------- */
+  .option{
+    display:grid;
+    grid-template-columns:310px minmax(0,1fr);
+    gap:34px;
+    padding:26px 0 29px;
+    border-top:1px solid var(--line);
+  }
+  .option:first-of-type{border-top:0}
+  .option-meta{position:relative;padding-top:2px}
+  .num{
+    font-family:var(--serif);
+    font-size:43px;
+    line-height:1;
+    letter-spacing:.02em;
+    color:var(--clay);
+  }
+  .name-line{display:flex;align-items:baseline;gap:12px;margin-top:12px;flex-wrap:wrap}
+  .option h3{
+    margin:0;
+    font-family:var(--serif);
+    font-size:23px;
+    line-height:1.2;
+    letter-spacing:.05em;
+    font-weight:700;
+  }
+  .en{
+    font-family:var(--mono);
+    font-size:8.5px;
+    letter-spacing:.13em;
+    color:#8b9691;
+    white-space:nowrap;
+  }
+  .desc{
+    margin:11px 0 13px;
+    font-size:12px;
+    line-height:1.82;
+    letter-spacing:.015em;
+    color:#56655f;
+    max-width:280px;
+  }
+  .tags{display:flex;gap:6px;flex-wrap:wrap}
+  .tag{
+    display:inline-flex;align-items:center;
+    height:21px;padding:0 9px;
+    border:1px solid rgba(18,105,92,.22);
+    border-radius:999px;
+    font-size:9px;letter-spacing:.06em;
+    color:var(--pine-deep);
+    background:rgba(18,105,92,.035);
+  }
+  .recommend{
+    position:absolute;
+    top:5px;
+    right:0;
+    display:inline-flex;align-items:center;gap:6px;
+    height:23px;padding:0 10px;
+    border-radius:999px;
+    background:var(--pine);
+    color:#f6f3ec;
+    font-family:var(--mono);
+    font-size:8px;
+    letter-spacing:.12em;
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .recommend::before{content:"";width:4px;height:4px;border-radius:50%;background:#e9c3a8}
+
+  /* ---------- scenes ---------- */
+  .scenes{display:grid;grid-template-columns:1fr 1fr .92fr;gap:14px}
+  .scene{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    min-height:151px;
+    padding:14px 16px 13px;
+    border-radius:17px;
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .scene-head{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    font-family:var(--mono);
+    font-size:8px;
+    letter-spacing:.12em;
+    color:#88948e;
+  }
+  .scene.paper{background:#f6f3ec;border-color:rgba(27,42,47,.13)}
+  .scene.ink{background:#1b2a2f;border-color:#1b2a2f}
+  .scene.ink .scene-head{color:rgba(246,243,236,.52)}
+  .scene.green{
+    border-color:rgba(18,105,92,.18);
+    background:
+      radial-gradient(150px 110px at 73% 26%, rgba(18,105,92,.12), transparent 70%),
+      linear-gradient(150deg,#f4f2e9,#e8ede6);
+  }
+  .scene.green .scene-head{color:#60756c}
+
+  .size-row{
+    flex:1;
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:6px;
+    padding-top:9px;
+  }
+  .size{
+    width:58px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+  }
+  .icon-stage{
+    height:56px;
+    display:flex;
+    align-items:flex-end;
+    justify-content:center;
+  }
+  .ic{display:block;color:var(--pine);shape-rendering:geometricPrecision}
+  .scene.paper .ic{color:#12695c}
+  .scene.ink .ic{color:#f6f3ec}
+  .size-label{
+    font-family:var(--mono);
+    font-size:8px;
+    line-height:1;
+    letter-spacing:.02em;
+    color:#8d9892;
+  }
+  .scene.ink .size-label{color:rgba(246,243,236,.44)}
+
+  .fab-stage{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    justify-content:center;
+    gap:12px;
+    padding-top:4px;
+  }
+  .fab{
+    width:56px;height:56px;border-radius:50%;
+    display:grid;place-items:center;
+    color:#fff;
+    background:linear-gradient(135deg,#12695c,#0b4d43);
+    box-shadow:0 14px 30px -12px rgba(11,77,67,.55);
+  }
+  .fab-caption{text-align:center}
+  .fab-caption strong{
+    display:block;
+    font-family:var(--mono);
+    font-size:8.5px;
+    font-weight:500;
+    letter-spacing:.08em;
+    color:#43645a;
+  }
+  .fab-caption span{
+    display:block;
+    margin-top:4px;
+    font-family:var(--mono);
+    font-size:7.5px;
+    letter-spacing:.04em;
+    color:#82928b;
+  }
+
+  /* ---------- footer ---------- */
+  .footer{
+    display:flex;
+    align-items:flex-end;
+    justify-content:space-between;
+    gap:56px;
+    margin-top:18px;
+    padding:25px 0 0;
+    border-top:1px solid var(--line);
+  }
+  .footer-kicker{font-family:var(--mono);font-size:8.5px;letter-spacing:.18em;color:var(--clay)}
+  .footer p{
+    margin:9px 0 0;
+    max-width:690px;
+    font-size:11.5px;
+    line-height:1.8;
+    letter-spacing:.015em;
+    color:#53645e;
+  }
+  .footer p strong{color:var(--pine-deep);font-weight:600}
+  .footer-meta{
+    flex:0 0 auto;
+    text-align:right;
+    font-family:var(--mono);
+    font-size:8.5px;
+    line-height:1.8;
+    letter-spacing:.12em;
+    color:#8a9590;
+  }
+  .footnote{
+    margin-top:14px;
+    font-family:var(--mono);
+    font-size:8px;
+    letter-spacing:.05em;
+    color:#98a29d;
+  }
+</style>
+</head>
+<body>
+
+<svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="icon-1" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <path fill="currentColor" d="M12 4.75C12.45 8.55 15.45 11.55 19.25 12C15.45 12.45 12.45 15.45 12 19.25C11.55 15.45 8.55 12.45 4.75 12C8.55 11.55 11.55 8.55 12 4.75Z"/>
+  </symbol>
+  <symbol id="icon-2" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M7 3.5h10a4 4 0 0 1 4 4v5.6a4 4 0 0 1-4 4h-4.9L7.2 20.6V17.1H7a4 4 0 0 1-4-4V7.5a4 4 0 0 1 4-4ZM6.7 14.7l3.5-4.9 2.1 3.1 1.7-2.3 3.3 4.1Z"/>
+  </symbol>
+  <symbol id="icon-3" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M21.4 2.6 11.1 12.9"/>
+      <path d="M21.4 2.6 14.8 21.2 11.1 12.9 2.8 9.2 21.4 2.6Z"/>
+    </g>
+  </symbol>
+  <symbol id="icon-4" viewBox="0 0 24 24">
+    <path fill="currentColor" fill-rule="evenodd" d="M12 2.4C7.6 2.4 4 6 4 10.4C4 16.2 10.7 21.4 11.4 21.9C11.7 22.1 12.3 22.1 12.6 21.9C13.3 21.4 20 16.2 20 10.4C20 6 16.4 2.4 12 2.4ZM12 6.4C12.45 8.15 13.65 9.35 15.4 9.8C13.65 10.25 12.45 11.45 12 13.2C11.55 11.45 10.35 10.25 8.6 9.8C10.35 9.35 11.55 8.15 12 6.4Z"/>
+  </symbol>
+  <symbol id="icon-5" viewBox="0 0 24 24">
+    <path fill="currentColor" d="M10.6 6.4C11.05 10.6 13.15 12.7 17.35 13.15C13.15 13.6 11.05 15.7 10.6 19.9C10.15 15.7 8.05 13.6 3.85 13.15C8.05 12.7 10.15 10.6 10.6 6.4Z"/>
+    <path fill="currentColor" d="M18.4 2.4C18.7 4.5 19.6 5.4 21.7 5.7C19.6 6 18.7 6.9 18.4 9C18.1 6.9 17.2 6 15.1 5.7C17.2 5.4 18.1 4.5 18.4 2.4Z"/>
+    <circle cx="20.4" cy="17" r="1.15" fill="currentColor"/>
+  </symbol>
+  <symbol id="icon-6" viewBox="0 0 24 24">
+    <g fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M2.8 6.6 8.6 4.5l6.8 2.1 5.8-2.1v12.7l-5.8 2.1-6.8-2.1-5.8 2.1V6.6Z"/>
+      <path d="M8.6 4.5v12.7M15.4 6.6v12.7"/>
+    </g>
+    <path fill="currentColor" d="M12 9.25C12.35 10.55 13.35 11.55 14.65 11.9C13.35 12.25 12.35 13.25 12 14.55C11.65 13.25 10.65 12.25 9.35 11.9C10.65 11.55 11.65 10.55 12 9.25Z"/>
+  </symbol>
+</svg>
+
+<div class="page">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg>
+      </span>
+      <div class="brand-name">智途星旅<em>HELLOJOURNEY</em></div>
+    </div>
+    <div class="doc-meta">AI ASSISTANT · FLOATING ACTION<br><strong>ICON STUDY / 06 OPTIONS</strong></div>
+  </header>
+
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="rule"></span>Visual Design · December 2026</div>
+      <h1>星旅之引<span class="period">。</span></h1>
+      <p class="deck">为 AI 旅行助手设计一枚悬浮印记：<br>它要像旅行手账上的印章，也要像夜里指路的星。</p>
+      <p class="lede">六个概念，同一套松绿纸感语言。每枚图标都以白色单色绘制，并回到 24 / 32 / 40 / 56 px 与三种背景里，检验它是否仍然清楚、克制、可信。</p>
+    </div>
+    <div class="hero-spec">
+      <div class="spec-card">
+        <div class="spec-top">
+          <div>
+            <div class="spec-kicker">BUTTON SPECIMEN</div>
+            <div class="spec-title">一枚松绿圆钮</div>
+          </div>
+          <div class="hero-fab">
+            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg>
+          </div>
+        </div>
+        <div class="swatches">
+          <div class="swatch"><i style="background:#12695c"></i><span>#12695C<br>松绿</span></div>
+          <div class="swatch"><i style="background:#0b4d43"></i><span>#0B4D43<br>深松绿</span></div>
+          <div class="swatch"><i style="background:#d2673f"></i><span>#D2673F<br>陶土橙</span></div>
+          <div class="swatch"><i style="background:#f6f3ec"></i><span>#F6F3EC<br>暖纸白</span></div>
+          <div class="swatch"><i style="background:#1b2a2f"></i><span>#1B2A2F<br>墨色</span></div>
+        </div>
+        <div class="spec-list">
+          <div class="spec-item"><span>BUTTON</span><strong>56 × 56 px · 圆形</strong></div>
+          <div class="spec-item"><span>ICON</span><strong>28 px · 白色单色</strong></div>
+          <div class="spec-item"><span>FILL</span><code>135° #12695C → #0B4D43</code></div>
+          <div class="spec-item"><span>SHADOW</span><code>0 14 30 -12 · 55%</code></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="legend">
+    <span class="legend-title">READING THE PLATE</span>
+    <span class="legend-item"><i class="legend-dot paper"></i>暖纸白 #F6F3EC</span>
+    <span class="legend-item"><i class="legend-dot ink"></i>深墨 #1B2A2F</span>
+    <span class="legend-item"><i class="legend-dot pine"></i>松绿渐变按钮</span>
+    <span class="legend-note">PAPER / INK: 24 · 32 · 40 · 56 PX</span>
+  </div>
+
+  <div class="section-head">
+    <span class="index">01 — 06</span>
+    <h2>六种星旅语义</h2>
+    <p>从导航、对话、启程、目的地、星群到行程手账，<br>六枚图标各自回答「AI 如何陪你旅行」。</p>
+  </div>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="recommend">Editor's Pick · 推荐</div>
+      <div class="num">01</div>
+      <div class="name-line"><h3>星向罗盘</h3><span class="en">COMPASS SPARK</span></div>
+      <p class="desc">一圈细环收住四角星芒，像盖在行程单上的导航章：方向明确，但不失纸感。</p>
+      <div class="tags"><span class="tag">罗盘</span><span class="tag">星芒</span><span class="tag">站点默认</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-1"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="num">02</div>
+      <div class="name-line"><h3>山语气泡</h3><span class="en">MOUNTAIN CHAT</span></div>
+      <p class="desc">对话气泡里藏一道山脊：AI 先开口，山野再展开。负空间留白让图标在 24px 仍有清晰轮廓。</p>
+      <div class="tags"><span class="tag">对话</span><span class="tag">山峦</span><span class="tag">负空间</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-2"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="num">03</div>
+      <div class="name-line"><h3>远行纸飞机</h3><span class="en">DEPARTURE</span></div>
+      <p class="desc">把纸飞机折成一条向上的视线，没有多余装饰；它负责「出发」，把 AI 留在更轻盈的一侧。</p>
+      <div class="tags"><span class="tag">纸飞机</span><span class="tag">启程</span><span class="tag">轻量</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-3"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="num">04</div>
+      <div class="name-line"><h3>星标地图针</h3><span class="en">PINNED STAR</span></div>
+      <p class="desc">地图针是目的地，中心星芒是 AI 的落点；实心剪影在松绿按钮上最醒目，也最容易被一眼读懂。</p>
+      <div class="tags"><span class="tag">定位</span><span class="tag">星标</span><span class="tag">目的地</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-4"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="num">05</div>
+      <div class="name-line"><h3>星群向导</h3><span class="en">STAR CLUSTER</span></div>
+      <p class="desc">一大一小两颗星与一个光点，像 AI 在夜空里标出下一站；最抽象，也最像「智能」本身。</p>
+      <div class="tags"><span class="tag">星群</span><span class="tag">AI</span><span class="tag">抽象</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-5"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <article class="option">
+    <div class="option-meta">
+      <div class="num">06</div>
+      <div class="name-line"><h3>手账折图</h3><span class="en">FOLDED ITINERARY</span></div>
+      <p class="desc">三折地图与中央星标，像旅行手账里摊开的一页；线条最细，适合更安静的界面语气。</p>
+      <div class="tags"><span class="tag">折图</span><span class="tag">手账</span><span class="tag">行程</span></div>
+    </div>
+    <div class="scenes">
+      <div class="scene paper">
+        <div class="scene-head"><span>PAPER / 暖纸白</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene ink">
+        <div class="scene-head"><span>INK / 深墨</span><span>24—56</span></div>
+        <div class="size-row">
+          <div class="size"><div class="icon-stage"><svg class="ic" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">24</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="32" height="32" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">32</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">40</span></div>
+          <div class="size"><div class="icon-stage"><svg class="ic" width="56" height="56" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div><span class="size-label">56</span></div>
+        </div>
+      </div>
+      <div class="scene green">
+        <div class="scene-head"><span>FAB / 松绿渐变</span><span>56 PX</span></div>
+        <div class="fab-stage">
+          <div class="fab"><svg width="28" height="28" viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-6"/></svg></div>
+          <div class="fab-caption"><strong>56 px 圆钮 / 28 px 图标</strong><span>135° · #12695C → #0B4D43</span></div>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  <footer class="footer">
+    <div>
+      <div class="footer-kicker">RECOMMENDATION / 站点默认</div>
+      <p><strong>01 星向罗盘</strong>：罗盘给方向，星芒代表 AI；闭合细环像一枚旅行手账印章，在 24px 与 56px 圆钮上都保持最稳定的轮廓，也延续现有按钮的星形资产。</p>
+    </div>
+    <div class="footer-meta">HELLOJOURNEY · AI FAB<br>DESIGN DELIVERY / 06</div>
+  </footer>
+  <div class="footnote">All marks drawn on a 24 × 24 grid · SVG files are pure white · Paper scenes show a pine-color inversion for legibility · No gradients or external assets</div>
+
+</div>
+</body>
+</html>

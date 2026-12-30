@@ -115,6 +115,57 @@
   box-shadow: 0 2px 6px rgba(20, 24, 20, 0.16);
 }
 
+/* 攻略入口：媒体区右下角的常驻胶囊，提示「这张卡能点开看游记」 */
+.overview-card-guide {
+  position: absolute;
+  z-index: 3;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: var(--hj-r-pill);
+  background: rgba(27, 42, 47, 0.78);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 4px 12px rgba(20, 24, 20, 0.24);
+  transition: background 0.18s ease;
+}
+
+.overview-card:hover .overview-card-guide {
+  background: var(--hj-primary);
+}
+
+.overview-card-guide::before {
+  content: '📖';
+  font-size: 10px;
+  line-height: 1;
+}
+
+/* 地图定位：卡片内部的小动作，避免抢掉「点卡片看攻略」的主行为 */
+.overview-card-locate {
+  margin-left: auto;
+  padding: 2px 8px;
+  border: 1px solid var(--hj-border);
+  border-radius: var(--hj-r-pill);
+  background: var(--hj-surface-2);
+  color: var(--hj-primary);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+}
+
+.overview-card-locate:hover {
+  border-color: var(--hj-primary);
+  background: var(--hj-primary-soft);
+  color: var(--hj-primary-strong);
+}
+
 /* ---------- 正文 ---------- */
 .overview-card-body {
   display: flex;

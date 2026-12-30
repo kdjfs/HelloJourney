@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -100,14 +101,14 @@ public class AmapMapService {
             }
             JsonNode root = executeJson(url.toString());
             if (root == null || !"1".equals(root.path("status").asText())) {
-                log.warn("[高德地图] 地理编码失败: address={} status={} info={}",
+                log.warn("[高德地图] 地理编码失败: address={} status={} info={}，降级为 POI 搜索",
                         address, root == null ? "n/a" : root.path("status").asText(),
                         root == null ? "n/a" : root.path("info").asText());
-                return null;
+                return geocodeByPoiSearch(address, city);
             }
             JsonNode first = root.path("geocodes").path(0);
             if (first.isMissingNode()) {
-                return null;
+                return geocodeByPoiSearch(address, city);
             }
             String[] lonLat = first.path("location").asText("").split(",");
             if (lonLat.length == 2) {
@@ -117,10 +118,49 @@ public class AmapMapService {
                     return Location.builder().latitude(lat).longitude(lng).build();
                 }
             }
+            return geocodeByPoiSearch(address, city);
         } catch (Exception e) {
             log.error("[高德地图] 地理编码异常: {}", e.getMessage());
         }
         return null;
+    }
+
+    /**
+     * 地理编码兜底：/v3/geocode/geo 对「京杭大运河」「净慈寺」这类长尾/多义地名会返回
+     * status=0 ENGINE_RESPONSE_DATA_ERROR，改用 /v5/place/text 按 POI 名称搜索取第一个坐标。
+     */
+    private Location geocodeByPoiSearch(String address, String city) {
+        if (address == null || address.isBlank()) {
+            return null;
+        }
+        try {
+            StringBuilder url = new StringBuilder(base())
+                    .append("/v5/place/text?keywords=").append(URLEncoder.encode(address, StandardCharsets.UTF_8))
+                    .append("&page_size=1&page_num=1&key=").append(appSettings.getAmapMapsKey());
+            if (city != null && !city.isBlank()) {
+                url.append("&region=").append(URLEncoder.encode(city, StandardCharsets.UTF_8))
+                        .append("&city_limit=true");
+            }
+            JsonNode root = executeJson(url.toString());
+            if (root == null || !"1".equals(root.path("status").asText())) {
+                return null;
+            }
+            JsonNode first = root.path("pois").path(0);
+            String[] lonLat = first.path("location").asText("").split(",");
+            if (lonLat.length != 2) {
+                return null;
+            }
+            double lng = Double.parseDouble(lonLat[0].trim());
+            double lat = Double.parseDouble(lonLat[1].trim());
+            if (lat == 0 && lng == 0) {
+                return null;
+            }
+            log.info("[高德地图] 地理编码经 POI 搜索兜底成功: address={} poi={}", address, first.path("name").asText(""));
+            return Location.builder().latitude(lat).longitude(lng).build();
+        } catch (Exception e) {
+            log.warn("[高德地图] 地理编码 POI 兜底异常: address={} message={}", address, e.getMessage());
+            return null;
+        }
     }
 
     public List<WeatherInfo> getWeather(String city) {
@@ -153,6 +193,11 @@ public class AmapMapService {
                         .nightTemp(parseIntSafe(cast.path("nighttemp").asText("0")))
                         .windDirection(cast.path("daywind").asText(""))
                         .windPower(cast.path("daypower").asText(""))
+                        // 高德天气是真实预报数据：显式打标，别让它带着 WeatherInfo 的 ai/deepseek 默认值出现在前端
+                        .source("map_api")
+                        .provider("amap")
+                        .verificationStatus("live_weather")
+                        .verifiedAt(Instant.now().toString())
                         .build());
             }
             if (results.size() > 7) {
@@ -264,7 +309,33 @@ public class AmapMapService {
         }
     }
 
+    /**
+     * 高德个人 Key 的 QPS 上限很低（并发 4~5 次即返回 10021 CUQPS_HAS_EXCEEDED_THE_LIMIT），
+     * 而规划链路会连续解析几十个景点，因此所有请求串行化到 MIN_REQUEST_INTERVAL_MS 一次，
+     * 命中限流时再退避重试，避免整批地理编码/POI 静默失败。
+     */
+    private static final long MIN_REQUEST_INTERVAL_MS = 400L;
+    private static final int QPS_RETRY_LIMIT = 2;
+    private long lastRequestAt = 0L;
+
     private JsonNode executeJson(String url) {
+        JsonNode root = executeOnce(url);
+        for (int attempt = 1; attempt <= QPS_RETRY_LIMIT && isQpsLimited(root); attempt++) {
+            sleepQuietly(500L * attempt);
+            root = executeOnce(url);
+        }
+        if (isQpsLimited(root)) {
+            log.warn("[高德地图] 限流重试后仍失败: {}", url.replaceAll("key=[^&]*", "key=***"));
+        }
+        return root;
+    }
+
+    private synchronized JsonNode executeOnce(String url) {
+        long waitMs = lastRequestAt + MIN_REQUEST_INTERVAL_MS - System.currentTimeMillis();
+        if (waitMs > 0) {
+            sleepQuietly(waitMs);
+        }
+        lastRequestAt = System.currentTimeMillis();
         Request request = new Request.Builder().url(url).get().build();
         try (Response response = httpClient.newCall(request).execute()) {
             String body = response.body() != null ? response.body().string() : "{}";
@@ -272,6 +343,18 @@ public class AmapMapService {
         } catch (Exception e) {
             log.error("[高德地图] 请求异常: {}", e.getMessage());
             return null;
+        }
+    }
+
+    private boolean isQpsLimited(JsonNode root) {
+        return root != null && "10021".equals(root.path("infocode").asText(""));
+    }
+
+    private void sleepQuietly(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
         }
     }
 

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none" role="img" aria-label="星向罗盘">
+  <title>星向罗盘</title>
+  <circle cx="12" cy="12" r="8.6" stroke="#ffffff" stroke-width="1.5"/>
+  <path fill="#ffffff" d="M12 4.75C12.45 8.55 15.45 11.55 19.25 12C15.45 12.45 12.45 15.45 12 19.25C11.55 15.45 8.55 12.45 4.75 12C8.55 11.55 11.55 8.55 12 4.75Z"/>
+</svg>

@@ -54,10 +54,32 @@ class AmapMapServiceTest {
     @Test
     void geocode_invalidStatus_returnsNull() throws InterruptedException {
         server.enqueue(new MockResponse().setBody("{\"status\":\"0\",\"info\":\"INVALID_USER_KEY\",\"geocodes\":[]}"));
+        // 地理编码失败后会降级为 POI 文本搜索，这里让它同样查不到
+        server.enqueue(new MockResponse().setBody("{\"status\":\"0\",\"info\":\"ENGINE_RESPONSE_DATA_ERROR\",\"pois\":[]}"));
 
         Location loc = service.geocode("成都", null);
 
         assertThat(loc).isNull();
+        assertThat(server.getRequestCount()).isEqualTo(2);
+    }
+
+    @Test
+    void geocode_engineDataError_fallsBackToPoiSearch() throws InterruptedException {
+        server.enqueue(new MockResponse().setBody(
+                "{\"status\":\"0\",\"info\":\"ENGINE_RESPONSE_DATA_ERROR\",\"geocodes\":[]}"));
+        server.enqueue(new MockResponse().setBody(
+                "{\"status\":\"1\",\"pois\":[{\"name\":\"京杭大运河\",\"location\":\"120.170,30.320\"}]}"));
+
+        Location loc = service.geocode("京杭大运河", "杭州");
+
+        assertThat(loc).isNotNull();
+        assertThat(loc.getLongitude()).isEqualTo(120.170);
+        assertThat(loc.getLatitude()).isEqualTo(30.320);
+        var poiRequest = server.takeRequest();
+        poiRequest = server.takeRequest();
+        assertThat(poiRequest.getRequestUrl().encodedPath()).isEqualTo("/v5/place/text");
+        assertThat(poiRequest.getRequestUrl().queryParameter("keywords")).isEqualTo("京杭大运河");
+        assertThat(poiRequest.getRequestUrl().queryParameter("region")).isEqualTo("杭州");
     }
 
     @Test
@@ -78,6 +100,11 @@ class AmapMapServiceTest {
         assertThat(result.get(0).getDayWeather()).isEqualTo("多云");
         assertThat(result.get(0).getNightTempAsInt()).isEqualTo(24);
         assertThat(result.get(1).getDayTempAsInt()).isEqualTo(29);
+        // 真实预报数据必须打上地图来源，不能沿用 WeatherInfo 的 ai/deepseek 默认值
+        assertThat(result.get(0).getSource()).isEqualTo("map_api");
+        assertThat(result.get(0).getProvider()).isEqualTo("amap");
+        assertThat(result.get(0).getVerificationStatus()).isEqualTo("live_weather");
+        assertThat(result.get(0).getVerifiedAt()).isNotBlank();
         var request = server.takeRequest();
         assertThat(request.getRequestUrl().encodedPath()).isEqualTo("/v3/weather/weatherInfo");
         assertThat(request.getRequestUrl().queryParameter("extensions")).isEqualTo("all");

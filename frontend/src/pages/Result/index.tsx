@@ -19,11 +19,12 @@ import {
   WarningFilled,
 } from '@ant-design/icons'
 import EditableTripDays from '../../features/trip-workspace/ui/EditableTripDays'
+import XhsGuideDrawer from '../../components/XhsGuideDrawer'
 import { deriveWorkspaceBudget, workspacePlanSignature } from '../../features/trip-workspace/model/derivedPlan'
 import TripExportActions from '../../features/export/ui/TripExportActions'
 import BudgetPanel from '../../components/BudgetPanel'
 import OverviewAttractionCard, { type OverviewAttractionItem } from '../../components/OverviewAttractionCard'
-import { attractionImageCacheKey, resolveAttractionImage } from '../../services/poiApi'
+import { attractionImageCacheKey, prefetchAttractionXhsNotes, resolveAttractionImage } from '../../services/poiApi'
 import { pollTaskStatus } from '../../services/tripApi'
 import { buildFallbackGraphData } from '../../utils/knowledgeGraph'
 import type { TripPlan, KnowledgeGraphData, WeatherInfo, TripReviewResult } from '../../types/api'
@@ -303,6 +304,7 @@ function Result() {
     attractionIndex: number
   } | null>(null)
   const [attractionPhotos, setAttractionPhotos] = useState<Record<string, { url: string; provider: string }>>({})
+  const [xhsTarget, setXhsTarget] = useState<{ name: string; city: string } | null>(null)
   const [noticeDismissed, setNoticeDismissed] = useState(false)
   const contentRef = useRef<HTMLDivElement>(null)
 
@@ -513,7 +515,6 @@ function Result() {
       <header className="result-topbar">
         <div className="result-topbar-inner">
           <button type="button" className="result-back" onClick={() => navigate('/')}>
-            <ArrowLeftOutlined aria-hidden="true" />
             <span className="result-back-text">{t('result.backHome')}</span>
           </button>
 
@@ -645,6 +646,8 @@ function Result() {
                         imageUrl={photo?.url}
                         imageSource={photo?.provider}
                         active={selectedOverviewName === `${item.dayArrayIndex}-${item.name}`}
+                        onHover={() => prefetchAttractionXhsNotes(item.name, item.city)}
+                        onOpenGuide={() => setXhsTarget({ name: item.name, city: item.city })}
                         onSelect={() => {
                           setSelectedOverviewName(`${item.dayArrayIndex}-${item.name}`)
                           setSelectedMapAttraction({
@@ -755,7 +758,12 @@ function Result() {
           {/* ---------------- 每日行程 ---------------- */}
           {activeSection === 'days' && (
             <section className="result-section">
-              <EditableTripDays initialPlan={tripPlan} planId={planId} onPlanChange={setTripPlan} />
+              <EditableTripDays
+                initialPlan={tripPlan}
+                planId={planId}
+                onPlanChange={setTripPlan}
+                onOpenGuide={(attraction, city) => setXhsTarget({ name: attraction.name, city: city || tripPlan.city || '' })}
+              />
             </section>
           )}
 
@@ -775,6 +783,11 @@ function Result() {
 
         <Suspense fallback={activeSection === 'assistant' ? <div className="kg-loading-fallback"><Spin /></div> : null}>
           <AIChat mode={activeSection === 'assistant' ? 'embedded' : 'floating'} tripPlan={effectiveTripPlan} />
+        <XhsGuideDrawer
+          open={Boolean(xhsTarget)}
+          attraction={xhsTarget}
+          onClose={() => setXhsTarget(null)}
+        />
         </Suspense>
       </main>
     </div>

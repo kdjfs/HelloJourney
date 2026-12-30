@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.util.*;
 
 @Slf4j
@@ -124,6 +125,10 @@ public class TencentMapService {
                                     .nightTemp(temp)
                                     .windDirection(windDir)
                                     .windPower(windPower)
+                                    .source("map_api")
+                                    .provider("tencent")
+                                    .verificationStatus("live_weather")
+                                    .verifiedAt(Instant.now().toString())
                                     .build();
                             dailyWeather.put(date, existing);
                         } else {

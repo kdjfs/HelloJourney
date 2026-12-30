@@ -12,6 +12,8 @@ import org.springframework.stereotype.Service;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -31,6 +33,32 @@ public class XhsService {
     private static final long CACHE_TTL_MS = TimeUnit.HOURS.toMillis(6);
 
     private final Map<String, CacheEntry> attractionCache = new ConcurrentHashMap<>();
+
+    /** 景点攻略笔记：列表 30 分钟、详情 2 小时（笔记内容变化慢，但列表需要新鲜度） */
+    private static final long NOTE_LIST_TTL_MS = TimeUnit.MINUTES.toMillis(30);
+    /** 空结果只缓存 2 分钟：小红书偶尔限流返回空列表，缓存 30 分钟会让「重新获取」永远拿旧空结果 */
+    private static final long NOTE_LIST_EMPTY_TTL_MS = TimeUnit.MINUTES.toMillis(2);
+    private static final long NOTE_DETAIL_TTL_MS = TimeUnit.HOURS.toMillis(2);
+    private static final int MAX_GUIDE_NOTES = 12;
+    /** 攻略快照：7 天内直接回放、不再请求小红书；30 天内还能作为风控时的兜底 */
+    private static final long NOTE_SNAPSHOT_FRESH_MS = TimeUnit.DAYS.toMillis(7);
+    private static final long NOTE_SNAPSHOT_MAX_AGE_MS = TimeUnit.DAYS.toMillis(30);
+
+    /** 小红书搜索是限流重灾区：所有攻略搜索全局串行 + 最小 1.2s 间隔，防止一次开多个抽屉把账号打进风控 */
+    private static final Object GUIDE_SEARCH_LOCK = new Object();
+    private static final long MIN_GUIDE_SEARCH_INTERVAL_MS = 1200L;
+    private static volatile long lastGuideSearchAt = 0L;
+    /** 踩到 461 风控后先冷却 10 分钟：继续重试只会把风险分刷得更高，期间直接走本地快照/报错 */
+    private static final long GUIDE_BLOCK_COOLDOWN_MS = TimeUnit.MINUTES.toMillis(10);
+    private static volatile long guideSearchBlockedUntil = 0L;
+
+    private final Map<String, NoteListEntry> noteListCache = new ConcurrentHashMap<>();
+    private final Map<String, NoteDetailEntry> noteDetailCache = new ConcurrentHashMap<>();
+
+    /** 笔记评论：热门 5 条，缓存 1 小时 */
+    private static final long NOTE_COMMENTS_TTL_MS = TimeUnit.HOURS.toMillis(1);
+    private static final int MAX_GUIDE_COMMENTS = 5;
+    private final Map<String, CommentEntry> commentCache = new ConcurrentHashMap<>();
 
     /** 景点检索缓存条目 */
     private static final class CacheEntry {
@@ -66,6 +94,24 @@ public class XhsService {
     public static class XhsCookieExpiredError extends RuntimeException {
         public XhsCookieExpiredError(String message) {
             super(message);
+        }
+    }
+
+    private record NoteListEntry(List<Map<String, Object>> items, long expiresAt) {
+        boolean isAlive() {
+            return System.currentTimeMillis() < expiresAt;
+        }
+    }
+
+    private record NoteDetailEntry(Map<String, Object> detail, long expiresAt) {
+        boolean isAlive() {
+            return System.currentTimeMillis() < expiresAt;
+        }
+    }
+
+    private record CommentEntry(List<Map<String, Object>> items, long expiresAt) {
+        boolean isAlive() {
+            return System.currentTimeMillis() < expiresAt;
         }
     }
 
@@ -423,12 +469,18 @@ public class XhsService {
                     .get()
                     .build();
             try (Response response = httpClient.newCall(request).execute()) {
+                if (response.code() == 461) {
+                    // 小红书的搜索风控：461 + 空列表，退回 SSR 也拿不到数据，直接给上层可读错误
+                    throw new XhsFetchError("小红书" + what + "被风控限制（HTTP 461），需要等几分钟或更新 Cookie");
+                }
                 if (!response.isSuccessful() || response.body() == null) {
                     log.warn("[XHS_PROXY] {}失败 HTTP {}", what, response.code());
                     return null;
                 }
                 return objectMapper.readTree(response.body().string());
             }
+        } catch (XhsFetchError fetchError) {
+            throw fetchError;
         } catch (Exception exception) {
             log.warn("[XHS_PROXY] {}异常，退回 SSR: {}", what, exception.getMessage());
             return null;
@@ -440,13 +492,18 @@ public class XhsService {
      * 其他错误按普通抓取失败处理。
      */
     private void assertProxySuccess(JsonNode json, String what) {
+        if (json.path("httpStatus").asInt(200) == 461) {
+            throw new XhsFetchError("小红书" + what + "被风控限制（HTTP 461），需要等几分钟或更新 Cookie");
+        }
         if (json.path("success").asBoolean(false)) {
             return;
         }
         long code = json.path("code").asLong(0);
         String message = json.path("msg").asText("");
-        if (code == 300011L || message.contains("风控")) {
-            throw new XhsCookieExpiredError("小红书 Cookie 已被风控拦截（code=" + code + "），请重新登录后复制 Cookie");
+        // -100 / 「登录已过期」是小程序侧登录态过期的标准返回；300011 是网页侧风控
+        if (code == 300011L || code == -100L
+                || message.contains("风控") || message.contains("登录") || message.contains("过期")) {
+            throw new XhsCookieExpiredError("小红书登录态已过期（code=" + code + "），请重新登录后复制 Cookie");
         }
         throw new XhsFetchError("小红书" + what + "失败（code=" + code + "）：" + message);
     }
@@ -704,5 +761,354 @@ public class XhsService {
             log.error("小红书单图抓取失败 ({}): {}", keyword, e.getMessage());
         }
         return "";
+    }
+
+    // ------------------------------------------------------------------
+    // 景点攻略：结果页点开景点卡片时，展示小红书真实笔记（图 / 标题 / 正文摘要 / 作者）
+    // ------------------------------------------------------------------
+
+    /**
+     * 按「城市 + 景点」搜小红书笔记，给结果页的景点攻略抽屉用。
+     *
+     * <p>返回的 cover 是小红书 CDN 直链（带 Referer 校验），前端必须走
+     * {@code /api/poi/xhs-image?url=} 代理加载，不能直接当 img src。</p>
+     */
+    public List<Map<String, Object>> searchAttractionNotes(String name, String city) {
+        return searchAttractionNotes(name, city, false);
+    }
+
+    /**
+     * @param refresh 用户点「重新获取」时传 true：跳过内存/磁盘缓存，真的去问小红书一次
+     */
+    public List<Map<String, Object>> searchAttractionNotes(String name, String city, boolean refresh) {
+        String attraction = name == null ? "" : name.trim();
+        String cityName = city == null ? "" : city.trim();
+        if (attraction.isEmpty()) {
+            return List.of();
+        }
+
+        String cacheKey = cityName + "|" + attraction;
+        if (!refresh) {
+            NoteListEntry cached = noteListCache.get(cacheKey);
+            if (cached != null && cached.isAlive()) {
+                log.info("[XHS_GUIDE] 命中笔记列表缓存: {}", cacheKey);
+                return cached.items();
+            }
+            // 7 天内的本地快照直接回放：一个景点只搜一次，之后彻底不再请求小红书
+            SavedNotes fresh = loadSnapshot(cacheKey);
+            if (fresh != null && isSnapshotFresh(fresh)) {
+                noteListCache.put(cacheKey, new NoteListEntry(fresh.items(),
+                        System.currentTimeMillis() + NOTE_LIST_TTL_MS));
+                log.info("[XHS_GUIDE] 使用本地快照（未请求小红书）: {} 条 {}", fresh.items().size(), cacheKey);
+                return fresh.items();
+            }
+        }
+
+        SavedNotes snapshot = loadSnapshot(cacheKey);
+        String keyword = (cityName.isEmpty() ? "" : cityName + " ") + attraction + " 攻略";
+        if (System.currentTimeMillis() < guideSearchBlockedUntil) {
+            if (snapshot != null && !snapshot.items().isEmpty()) {
+                return snapshot.items();
+            }
+            throw new XhsFetchError("小红书搜索处于风控冷却期，请稍后再试或更新 Cookie");
+        }
+        log.info("[XHS_GUIDE] 搜索景点笔记: {}", keyword);
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        try {
+            // 关键词逐步放宽：先「城市+景点+攻略」，空了再试「景点」本身。
+            // 小红书对长关键词偶尔搜不到，但对裸景点名一般有结果。
+            JsonNode resJson = searchNotesThrottled(keyword);
+            items.addAll(mapNoteItems(resJson));
+            if (items.isEmpty() && !attraction.equals(keyword)) {
+                JsonNode retry = searchNotesThrottled(attraction);
+                items.addAll(mapNoteItems(retry));
+            }
+        } catch (XhsCookieExpiredError e) {
+            throw e;
+        } catch (XhsFetchError e) {
+            if (e.getMessage() != null && e.getMessage().contains("461")) {
+                guideSearchBlockedUntil = System.currentTimeMillis() + GUIDE_BLOCK_COOLDOWN_MS;
+                log.warn("[XHS_GUIDE] 触发小红书 461 风控，攻略搜索冷却 10 分钟");
+            }
+            // 搜索被风控时，先看有没有上次成功抓到的本地快照；有就照常展示，没有才把错误抛给前端。
+            if (snapshot != null && !snapshot.items().isEmpty()) {
+                log.info("[XHS_GUIDE] 搜索受限，使用本地快照 {} 条: {}", snapshot.items().size(), cacheKey);
+                noteListCache.put(cacheKey, new NoteListEntry(snapshot.items(),
+                        System.currentTimeMillis() + NOTE_LIST_EMPTY_TTL_MS));
+                return snapshot.items();
+            }
+            throw e;
+        } catch (Exception e) {
+            log.warn("[XHS_GUIDE] 景点笔记抓取失败: {} ({})", attraction, e.getMessage());
+            throw new XhsFetchError("小红书笔记抓取失败: " + e.getMessage(), e);
+        }
+
+        List<Map<String, Object>> result = List.copyOf(items);
+        if (!result.isEmpty()) {
+            persistNotes(cacheKey, result);
+        } else if (snapshot != null && !snapshot.items().isEmpty()) {
+            // 搜索「成功但没结果」时也可能是风控：用上次成功抓到的本地快照兜底，
+            // 用户至少还能看到这个景点之前的内容，而不是一个空抽屉。
+            log.info("[XHS_GUIDE] 搜索为空，使用本地快照 {} 条: {}", snapshot.items().size(), cacheKey);
+            result = snapshot.items();
+        }
+        long ttl = result.isEmpty() ? NOTE_LIST_EMPTY_TTL_MS : NOTE_LIST_TTL_MS;
+        noteListCache.put(cacheKey, new NoteListEntry(result, System.currentTimeMillis() + ttl));
+        log.info("[XHS_GUIDE] 景点笔记 {} 条: {}", result.size(), cacheKey);
+        return result;
+    }
+
+    /** 攻略快照文件：与 trip_tasks 同级，放在 data/xhs_guides 下，服务器重启后仍可用。 */
+    private Path guideCacheFile(String key) {
+        String safeName = key.replaceAll("[^\\p{L}\\p{N}]+", "_");
+        return Path.of(appSettings.getTasks().getDataDir()).toAbsolutePath()
+                .getParent().resolve("xhs_guides").resolve(safeName + ".json");
+    }
+
+    private void persistNotes(String key, List<Map<String, Object>> items) {
+        try {
+            Path file = guideCacheFile(key);
+            Files.createDirectories(file.getParent());
+            ObjectNode root = objectMapper.createObjectNode();
+            root.put("savedAt", System.currentTimeMillis());
+            root.set("items", objectMapper.valueToTree(items));
+            Files.writeString(file, objectMapper.writeValueAsString(root), StandardCharsets.UTF_8);
+        } catch (Exception exception) {
+            log.warn("[XHS_GUIDE] 笔记快照写入失败: {}", exception.getMessage());
+        }
+    }
+
+    /** 读取磁盘快照；文件不存在/超过 30 天/内容为空都返回 null。 */
+    private SavedNotes loadSnapshot(String key) {
+        try {
+            Path file = guideCacheFile(key);
+            if (!Files.exists(file)) {
+                return null;
+            }
+            JsonNode root = objectMapper.readTree(Files.readString(file, StandardCharsets.UTF_8));
+            long savedAt = root.path("savedAt").asLong(0L);
+            if (savedAt <= 0 || System.currentTimeMillis() - savedAt > NOTE_SNAPSHOT_MAX_AGE_MS) {
+                return null;
+            }
+            List<Map<String, Object>> items = new ArrayList<>();
+            for (JsonNode node : root.path("items")) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                for (Iterator<Map.Entry<String, JsonNode>> it = node.fields(); it.hasNext(); ) {
+                    Map.Entry<String, JsonNode> entry = it.next();
+                    item.put(entry.getKey(), objectMapper.convertValue(entry.getValue(), Object.class));
+                }
+                items.add(item);
+            }
+            return items.isEmpty() ? null : new SavedNotes(items, savedAt);
+        } catch (Exception exception) {
+            log.warn("[XHS_GUIDE] 笔记快照读取失败: {}", exception.getMessage());
+            return null;
+        }
+    }
+
+    private boolean isSnapshotFresh(SavedNotes snapshot) {
+        return snapshot.savedAt() > 0
+                && System.currentTimeMillis() - snapshot.savedAt() <= NOTE_SNAPSHOT_FRESH_MS;
+    }
+
+    private record SavedNotes(List<Map<String, Object>> items, long savedAt) {
+    }
+
+    /** 用户更新 Cookie 后调用：清掉风控冷却，允许立刻重试一次。 */
+    public void resetGuideSearchCooldown() {
+        guideSearchBlockedUntil = 0L;
+    }
+
+    /** 把小红书搜索响应解析成攻略卡片列表（单个 note_card 解析逻辑独立出来，方便两轮关键词复用）。 */
+    private List<Map<String, Object>> mapNoteItems(JsonNode resJson) {
+        List<Map<String, Object>> items = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (JsonNode note : resJson.path("data").path("items")) {
+            if (items.size() >= MAX_GUIDE_NOTES) {
+                break;
+            }
+            String noteId = note.path("id").asText("");
+            if (noteId.isEmpty() || !seen.add(noteId)) {
+                continue;
+            }
+            JsonNode card = note.path("note_card");
+            String cover = firstImageUrl(card);
+            if (cover.isEmpty()) {
+                continue;
+            }
+            String title = firstNonBlank(card.path("display_title").asText(""), card.path("title").asText(""));
+            String desc = card.path("desc").asText("");
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", noteId);
+            item.put("title", title.isEmpty() ? shorten(desc, 26) : shorten(title, 60));
+            item.put("desc", shorten(desc, 160));
+            item.put("cover", cover);
+            item.put("author", card.path("user").path("nickname").asText(""));
+            item.put("likes", card.path("interact_info").path("liked_count").asText(""));
+            item.put("note_type", card.path("type").asText(""));
+            item.put("xsec_token", note.path("xsec_token").asText(""));
+            item.put("note_url", "https://www.xiaohongshu.com/explore/" + noteId);
+            items.add(item);
+        }
+        return items;
+    }
+
+    /** 全局串行 + 最小间隔的小红书搜索，避免并发抽屉把账号打进「搜索返回空」的风控。 */
+    private JsonNode searchNotesThrottled(String keyword) throws IOException {
+        synchronized (GUIDE_SEARCH_LOCK) {
+            long waitMs = lastGuideSearchAt + MIN_GUIDE_SEARCH_INTERVAL_MS - System.currentTimeMillis();
+            if (waitMs > 0) {
+                try {
+                    Thread.sleep(waitMs);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+            lastGuideSearchAt = System.currentTimeMillis();
+        }
+        return searchNotes(keyword, 1, 0, 20);
+    }
+
+    /** 单篇笔记详情（点开某条笔记时再拉，避免列表一次性请求 12 次详情）。 */
+    public Map<String, Object> getAttractionNoteDetail(String noteId, String xsecToken) {
+        String id = noteId == null ? "" : noteId.trim();
+        if (id.isEmpty()) {
+            return Map.of();
+        }
+        NoteDetailEntry cached = noteDetailCache.get(id);
+        if (cached != null && cached.isAlive()) {
+            return cached.detail();
+        }
+
+        JsonNode resJson;
+        try {
+            resJson = getNoteDetail(id, xsecToken == null ? "" : xsecToken.trim());
+        } catch (IOException exception) {
+            throw new XhsFetchError("小红书笔记详情抓取失败: " + exception.getMessage(), exception);
+        }
+        JsonNode card = resJson.path("data").path("items").path(0).path("note_card");
+
+        Map<String, Object> detail = new LinkedHashMap<>();
+        detail.put("id", id);
+        detail.put("title", shorten(firstNonBlank(card.path("title").asText(""),
+                firstNonBlank(card.path("display_title").asText(""), shorten(card.path("desc").asText(""), 26))), 80));
+        detail.put("desc", card.path("desc").asText(""));
+        detail.put("author", card.path("user").path("nickname").asText(""));
+        detail.put("likes", card.path("interact_info").path("liked_count").asText(""));
+        detail.put("note_url", "https://www.xiaohongshu.com/explore/" + id);
+
+        List<String> images = new ArrayList<>();
+        for (JsonNode image : card.path("image_list")) {
+            String url = image.path("url_default").asText("");
+            if (url.isEmpty()) {
+                url = image.path("url").asText("");
+            }
+            if (url.isEmpty()) {
+                JsonNode infoList = image.path("info_list");
+                if (infoList.isArray() && !infoList.isEmpty()) {
+                    url = infoList.get(0).path("url").asText("");
+                }
+            }
+            if (!url.isEmpty()) {
+                images.add(url);
+            }
+        }
+        detail.put("images", images);
+
+        noteDetailCache.put(id, new NoteDetailEntry(detail, System.currentTimeMillis() + NOTE_DETAIL_TTL_MS));
+        return detail;
+    }
+
+    /**
+     * 笔记的热门评论（按点赞数排序取前 5 条）。
+     *
+     * <p>评论接口对某些笔记会返回空列表（作者关闭评论 / 笔记暂无评论），
+     * 这属于正常结果，前端只展示「暂无评论」；真正的接口异常也只返回空列表，
+     * 不让攻略详情因为评论拖垮。</p>
+     */
+    public List<Map<String, Object>> getNoteComments(String noteId, String xsecToken) {
+        String id = noteId == null ? "" : noteId.trim();
+        if (id.isEmpty()) {
+            return List.of();
+        }
+        CommentEntry cached = commentCache.get(id);
+        if (cached != null && cached.isAlive()) {
+            return cached.items();
+        }
+
+        List<Map<String, Object>> items = new ArrayList<>();
+        String base = xhsServiceUrl();
+        if (!base.isEmpty()) {
+            String url = base + "/comments?id=" + URLEncoder.encode(id, StandardCharsets.UTF_8)
+                    + "&token=" + URLEncoder.encode(xsecToken == null ? "" : xsecToken.trim(), StandardCharsets.UTF_8);
+            JsonNode json = fetchJsonOrNull(url, "评论");
+            if (json != null && json.path("success").asBoolean(false)) {
+                for (JsonNode comment : json.path("items")) {
+                    String content = comment.path("content").asText("");
+                    if (content.isBlank()) {
+                        continue;
+                    }
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", comment.path("id").asText(""));
+                    item.put("content", shorten(content, 400));
+                    item.put("author", comment.path("author").asText(""));
+                    item.put("likes", comment.path("likes").asText(""));
+                    items.add(item);
+                }
+            } else if (json != null) {
+                log.info("[XHS_GUIDE] 笔记评论不可用: id={} code={} msg={}", id,
+                        json.path("code").asLong(0), shorten(json.path("msg").asText(""), 80));
+            }
+        }
+
+        items.sort((left, right) -> Long.compare(parseLikes(right.get("likes")), parseLikes(left.get("likes"))));
+        List<Map<String, Object>> top = List.copyOf(items.subList(0, Math.min(MAX_GUIDE_COMMENTS, items.size())));
+        commentCache.put(id, new CommentEntry(top, System.currentTimeMillis() + NOTE_COMMENTS_TTL_MS));
+        return top;
+    }
+
+    private long parseLikes(Object value) {
+        try {
+            return Long.parseLong(String.valueOf(value).trim());
+        } catch (NumberFormatException exception) {
+            return 0L;
+        }
+    }
+
+    /** 笔记卡片的封面：优先 image_list，其次 cover 字段。 */    private String firstImageUrl(JsonNode card) {
+        for (JsonNode image : card.path("image_list")) {
+            String url = image.path("url_default").asText("");
+            if (url.isEmpty()) {
+                url = image.path("url").asText("");
+            }
+            if (url.isEmpty()) {
+                JsonNode infoList = image.path("info_list");
+                if (infoList.isArray() && !infoList.isEmpty()) {
+                    url = infoList.get(0).path("url").asText("");
+                }
+            }
+            if (!url.isEmpty()) {
+                return url;
+            }
+        }
+        String cover = card.path("cover").path("url_default").asText("");
+        if (cover.isEmpty()) {
+            cover = card.path("cover").path("url").asText("");
+        }
+        return cover;
+    }
+
+    private String firstNonBlank(String first, String second) {
+        return first == null || first.isBlank() ? (second == null ? "" : second) : first;
+    }
+
+    private String shorten(String value, int maxLength) {
+        if (value == null) {
+            return "";
+        }
+        String text = value.replaceAll("\\s+", " ").trim();
+        return text.length() <= maxLength ? text : text.substring(0, maxLength).trim() + "…";
     }
 }

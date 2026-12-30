@@ -8,6 +8,8 @@ interface AttractionImageProps {
   city: string
   imageUrl?: string
   className?: string
+  /** 卡片类场景关掉点图放大：卡片的点击已经被「看攻略/定位」占用，避免两个浮层同时弹 */
+  previewable?: boolean
 }
 
 /** 用名字与城市派生一个稳定的色相：同一景点每次都是同一张"插画" */
@@ -25,7 +27,13 @@ function hueFrom(seed: string): number {
  * 拿不到图时不再是空白方块：用本地内联 SVG 画一张与城市/景点名绑定的
  * 确定性插画（渐变天空 + 山峦 + 日照），零网络请求、约 1KB，也不会出现版权问题。
  */
-function AttractionImage({ attractionName, city, imageUrl, className = '' }: AttractionImageProps) {
+function AttractionImage({
+  attractionName,
+  city,
+  imageUrl,
+  className = '',
+  previewable = true,
+}: AttractionImageProps) {
   const { t } = useTranslation()
   const [failedUrl, setFailedUrl] = useState('')
 
@@ -39,7 +47,7 @@ function AttractionImage({ attractionName, city, imageUrl, className = '' }: Att
         loading="lazy"
         decoding="async"
         onError={() => setFailedUrl(imageUrl)}
-        preview={{
+        preview={previewable ? {
           cover: (
             <span className="attraction-image-mask">
               <span className="attraction-image-mask-icon" aria-hidden="true">
@@ -52,7 +60,7 @@ function AttractionImage({ attractionName, city, imageUrl, className = '' }: Att
               {t('attractionImage.preview')}
             </span>
           ),
-        }}
+        } : false}
       />
     )
   }

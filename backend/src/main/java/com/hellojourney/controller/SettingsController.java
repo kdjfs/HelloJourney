@@ -79,6 +79,10 @@ public class SettingsController {
             llmService.reset();
             mapDispatcher.reset();
             tripPlannerAgent.reset();
+            if (payload.getXhsCookie() != null) {
+                // 换了新 Cookie 就把风控冷却清掉，允许立即重试一次搜索
+                xhsService.resetGuideSearchCooldown();
+            }
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("success", true);
@@ -107,6 +111,9 @@ public class SettingsController {
 
         String cookie = payload == null ? null : payload.get("cookie");
         Map<String, Object> validation = xhsService.validateCookie(cookie);
+        if (Boolean.TRUE.equals(validation.get("valid"))) {
+            xhsService.resetGuideSearchCooldown();
+        }
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("success", Boolean.TRUE.equals(validation.get("valid")));

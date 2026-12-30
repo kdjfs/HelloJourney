@@ -32,14 +32,53 @@ public class MapDispatcher {
     }
 
     public String getMapProvider() {
-        if (appSettings.getGoogleMapsApiKey() != null && !appSettings.getGoogleMapsApiKey().isEmpty()) {
+        if (hasText(appSettings.getGoogleMapsApiKey())) {
             return "google";
+        }
+        if (hasText(appSettings.getTencentMapsKey())) {
+            return "tencent";
+        }
+        if (amapMapService.isConfigured()) {
+            return "amap";
         }
         return "tencent";
     }
 
     public String getEffectiveMapProvider() {
-        return "google".equals(getMapProvider()) && !googleFailed ? "google" : "tencent";
+        return providerOrder().get(0);
+    }
+
+    /**
+     * 当前实际可用的地图服务链（按优先级排序）。
+     *
+     * <p>只把「配了 Key 的」服务放进链路：线上没配腾讯 Key 时，旧实现仍然每次都先打一遍腾讯、
+     * 失败后再降级高德，既白花 0.4s+ 的限速等待，也在日志里刷一屏误导性的 WARN。</p>
+     */
+    private List<String> providerOrder() {
+        boolean googleConfigured = hasText(appSettings.getGoogleMapsApiKey());
+        boolean tencentConfigured = hasText(appSettings.getTencentMapsKey());
+        boolean amapConfigured = amapMapService.isConfigured();
+
+        List<String> order = new ArrayList<>(3);
+        if (googleConfigured && !googleFailed) {
+            order.add("google");
+        }
+        if (tencentConfigured) {
+            order.add("tencent");
+        }
+        if (amapConfigured) {
+            order.add("amap");
+        }
+        // 历史兜底：一个 Key 都没配时仍按腾讯链走（由腾讯服务自己报错），行为与旧版保持一致。
+        if (!tencentConfigured && !amapConfigured) {
+            order.add("tencent");
+        }
+        return order;
+    }
+
+    private void markGoogleFailed(String operation) {
+        googleFailed = true;
+        log.warn("[Dispatcher] Google {}失败（本次运行后续请求跳过 Google）", operation);
     }
 
     public synchronized void reset() {
@@ -51,54 +90,53 @@ public class MapDispatcher {
     }
 
     public Map<String, Double> geocodeUnified(String address, String city, String addressZh, String addressEn) {
-        if ("google".equals(getMapProvider()) && !googleFailed) {
-            String googleAddress = (addressEn != null && !addressEn.isEmpty()) ? addressEn : address;
-            Location loc = googleMapService.geocode(googleAddress, city);
+        String fallbackAddress = hasText(addressZh) ? addressZh : address;
+        for (String provider : providerOrder()) {
+            Location loc;
+            switch (provider) {
+                case "google" -> {
+                    String googleAddress = hasText(addressEn) ? addressEn : address;
+                    loc = googleMapService.geocode(googleAddress, city);
+                    if (loc == null) {
+                        markGoogleFailed("地理编码");
+                    }
+                }
+                case "tencent" -> loc = tencentMapService.geocode(fallbackAddress, city);
+                default -> loc = amapMapService.geocode(fallbackAddress, city);
+            }
             if (loc != null) {
                 return Map.of("longitude", loc.getLongitude(), "latitude", loc.getLatitude());
             }
-            googleFailed = true;
-            log.warn("[Dispatcher] Google 地理编码失败 (后续采用腾讯地图): {}", addressEn != null ? addressEn : address);
-        }
-
-        String tencentAddress = (addressZh != null && !addressZh.isEmpty()) ? addressZh : address;
-        Location loc = tencentMapService.geocode(tencentAddress, city);
-        if (loc != null) {
-            return Map.of("longitude", loc.getLongitude(), "latitude", loc.getLatitude());
-        }
-        if (amapMapService.isConfigured()) {
-            Location amapLoc = amapMapService.geocode(addressZh != null && !addressZh.isEmpty() ? addressZh : address, city);
-            if (amapLoc != null) {
-                log.info("[Dispatcher] 腾讯地理编码失败，降级到高德地图: {}", address);
-                return Map.of("longitude", amapLoc.getLongitude(), "latitude", amapLoc.getLatitude());
-            }
+            log.debug("[Dispatcher] {} 地理编码无结果，尝试下一个地图服务: {}", provider, address);
         }
         // An empty result is safer than presenting Beijing's coordinates as a verified location.
         return Map.of();
     }
 
     public List<POIInfo> searchPoiUnified(String keywords, String city, boolean citylimit) {
-        if ("google".equals(getMapProvider()) && !googleFailed) {
-            try {
-                List<POIInfo> result = googleMapService.searchPoi(keywords, city, citylimit);
-                if (result != null && !result.isEmpty()) {
-                    return result;
+        for (String provider : providerOrder()) {
+            List<POIInfo> result;
+            switch (provider) {
+                case "google" -> {
+                    result = List.of();
+                    try {
+                        result = googleMapService.searchPoi(keywords, city, citylimit);
+                    } catch (Exception e) {
+                        log.warn("[Dispatcher] Google POI搜索异常: {}", e.getMessage());
+                    }
+                    if (result == null || result.isEmpty()) {
+                        markGoogleFailed("POI搜索");
+                    }
                 }
-            } catch (Exception e) {
-                log.warn("[Dispatcher] Google POI搜索异常: {}", e.getMessage());
+                case "tencent" -> result = tencentMapService.searchPoi(keywords, city, citylimit);
+                default -> result = amapMapService.searchPoi(keywords, city, citylimit);
             }
-            googleFailed = true;
-            log.warn("[Dispatcher] Google POI搜索失败，降级到腾讯地图");
-        }
-        List<POIInfo> result = tencentMapService.searchPoi(keywords, city, citylimit);
-        if ((result == null || result.isEmpty()) && amapMapService.isConfigured()) {
-            log.info("[Dispatcher] 腾讯POI搜索无结果，降级到高德地图: {} {}", city, keywords);
-            List<POIInfo> amapResult = amapMapService.searchPoi(keywords, city, citylimit);
-            if (amapResult != null && !amapResult.isEmpty()) {
-                return amapResult;
+            if (result != null && !result.isEmpty()) {
+                return result;
             }
+            log.debug("[Dispatcher] {} POI搜索无结果，尝试下一个地图服务: {} {}", provider, city, keywords);
         }
-        return result == null ? Collections.emptyList() : result;
+        return Collections.emptyList();
     }
 
     public List<WeatherInfo> getWeatherUnified(String city) {
@@ -108,81 +146,85 @@ public class MapDispatcher {
             return cached.result;
         }
 
-        List<WeatherInfo> result;
-        if ("google".equals(getMapProvider()) && !googleFailed) {
-            try {
-                List<WeatherInfo> googleResult = googleMapService.getWeather(city);
-                if (googleResult != null && !googleResult.isEmpty()) {
-                    result = googleResult;
-                    weatherCache.put(cacheKey, new CachedWeather(result));
-                    return result;
+        List<WeatherInfo> result = Collections.emptyList();
+        for (String provider : providerOrder()) {
+            List<WeatherInfo> candidate;
+            switch (provider) {
+                case "google" -> {
+                    candidate = List.of();
+                    try {
+                        candidate = googleMapService.getWeather(city);
+                    } catch (Exception e) {
+                        log.warn("[Dispatcher] Google 天气查询异常: {}", e.getMessage());
+                    }
+                    if (candidate == null || candidate.isEmpty()) {
+                        markGoogleFailed("天气查询");
+                    }
                 }
-            } catch (Exception e) {
-                log.warn("[Dispatcher] Google 天气查询异常: {}", e.getMessage());
+                case "tencent" -> candidate = tencentMapService.getWeather(city);
+                default -> candidate = amapMapService.getWeather(city);
             }
-            googleFailed = true;
-            log.warn("[Dispatcher] Google 天气查询失败，降级到腾讯地图");
-        }
-        result = tencentMapService.getWeather(city);
-        if ((result == null || result.isEmpty()) && amapMapService.isConfigured()) {
-            log.info("[Dispatcher] 腾讯天气查询无结果，降级到高德地图: {}", city);
-            List<WeatherInfo> amapResult = amapMapService.getWeather(city);
-            if (amapResult != null && !amapResult.isEmpty()) {
-                result = amapResult;
+            if (candidate != null && !candidate.isEmpty()) {
+                result = candidate;
+                break;
             }
+            log.debug("[Dispatcher] {} 天气查询无结果，尝试下一个地图服务: {}", provider, city);
         }
-        List<WeatherInfo> finalResult = result == null ? Collections.emptyList() : result;
-        weatherCache.put(cacheKey, new CachedWeather(finalResult));
-        return finalResult;
+        weatherCache.put(cacheKey, new CachedWeather(result));
+        return result;
     }
 
     public Map<String, Object> planRouteUnified(String originAddress, String destinationAddress,
                                                   String originCity, String destinationCity, String routeType) {
-        if ("google".equals(getMapProvider()) && !googleFailed) {
-            try {
-                Map<String, Object> result = googleMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
-                if (result != null && !result.isEmpty()) {
-                    return normalizeRouteResult(result, routeType);
+        for (String provider : providerOrder()) {
+            Map<String, Object> result;
+            switch (provider) {
+                case "google" -> {
+                    result = Map.of();
+                    try {
+                        result = googleMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
+                    } catch (Exception e) {
+                        log.warn("[Dispatcher] Google 路线规划异常: {}", e.getMessage());
+                    }
+                    if (result == null || result.isEmpty()) {
+                        markGoogleFailed("路线规划");
+                    }
                 }
-            } catch (Exception e) {
-                log.warn("[Dispatcher] Google 路线规划异常: {}", e.getMessage());
+                case "tencent" -> result = tencentMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
+                default -> result = amapMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
             }
-            googleFailed = true;
-            log.warn("[Dispatcher] Google 路线规划失败，降级到腾讯地图");
-        }
-        Map<String, Object> result = tencentMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
-        if ((result == null || result.isEmpty()) && amapMapService.isConfigured()) {
-            log.info("[Dispatcher] 腾讯路线规划无结果，降级到高德地图: {} → {}", originAddress, destinationAddress);
-            Map<String, Object> amapResult = amapMapService.planRoute(originAddress, destinationAddress, originCity, destinationCity, routeType);
-            if (amapResult != null && !amapResult.isEmpty()) {
-                return normalizeRouteResult(amapResult, routeType);
+            if (result != null && !result.isEmpty()) {
+                return normalizeRouteResult(result, routeType);
             }
+            log.debug("[Dispatcher] {} 路线规划无结果，尝试下一个地图服务: {} → {}", provider, originAddress, destinationAddress);
         }
-        return result == null ? Collections.emptyMap() : result;
+        return Collections.emptyMap();
     }
 
     public Map<String, Object> getPoiDetailUnified(String poiId) {
-        if ("google".equals(getMapProvider()) && !googleFailed) {
-            try {
-                Map<String, Object> result = googleMapService.getPoiDetail(poiId);
-                if (result != null && !result.isEmpty()) {
-                    return result;
+        for (String provider : providerOrder()) {
+            Map<String, Object> result;
+            switch (provider) {
+                case "google" -> {
+                    result = Map.of();
+                    try {
+                        result = googleMapService.getPoiDetail(poiId);
+                    } catch (Exception e) {
+                        log.warn("[Dispatcher] Google POI详情异常: {}", e.getMessage());
+                    }
+                    if (result == null || result.isEmpty()) {
+                        markGoogleFailed("POI详情");
+                    }
                 }
-            } catch (Exception e) {
-                log.warn("[Dispatcher] Google POI详情异常: {}", e.getMessage());
+                case "tencent" -> result = tencentMapService.getPoiDetail(poiId);
+                default -> result = amapMapService.getPoiDetail(poiId);
             }
-            googleFailed = true;
-            log.warn("[Dispatcher] Google POI详情失败，降级到腾讯地图");
-        }
-        Map<String, Object> result = tencentMapService.getPoiDetail(poiId);
-        if ((result == null || result.isEmpty()) && amapMapService.isConfigured()) {
-            log.info("[Dispatcher] 腾讯POI详情无结果，降级到高德地图: {}", poiId);
-            Map<String, Object> amapResult = amapMapService.getPoiDetail(poiId);
-            if (amapResult != null && !amapResult.isEmpty()) {
-                return amapResult;
+            if (result != null && !result.isEmpty()) {
+                return result;
             }
+            log.debug("[Dispatcher] {} POI详情无结果，尝试下一个地图服务: {}", provider, poiId);
         }
-        return result == null ? Collections.emptyMap() : result;
+        return Collections.emptyMap();
     }
 
     public List<String> getSubCities(String region) {
@@ -208,6 +250,10 @@ public class MapDispatcher {
         }
         normalized.put("description", description);
         return normalized;
+    }
+
+    private static boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private record CachedWeather(List<WeatherInfo> result, long createdAt) {

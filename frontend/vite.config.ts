@@ -12,6 +12,9 @@ export default defineConfig({
     setupFiles: ['./src/test/setup.ts'],
     globals: true,
     css: true,
+    // Windows + jsdom 下 antd 表单类用例单跑约 3.5s，多个 worker 并行时会被首屏模块加载拖到 10s+；
+    // 统一放宽到 20s，避免「代码没问题、只是这台机器慢」造成的假红。
+    testTimeout: 20000,
   },
   build: {
     // ECharts and maps are lazy-loaded; keep them outside the initial route chunk.

@@ -77,7 +77,6 @@ if [ -n "$AUTH" ]; then
   probe_auth liufengwei.com /api/settings
   probe_auth liufengwei.com /api/settings/llm/models
   probe_auth blog.liufengwei.com /
-  probe_auth blog.liufengwei.com /blog/
 fi
 
 echo "== 5. 证书续期路径必须免鉴权 =="

@@ -363,4 +363,35 @@ class MapDispatcherTest {
             verify(googleMapService).reset();
         }
     }
+
+    @Nested
+    @DisplayName("Configured provider chain")
+    class ConfiguredProviderChain {
+
+        @Test
+        @DisplayName("Tencent key missing + amap configured skips tencent calls")
+        void searchPoiUnified_tencentKeyMissing_amapConfigured_skipsTencent() {
+            when(appSettings.getGoogleMapsApiKey()).thenReturn("");
+            when(appSettings.getTencentMapsKey()).thenReturn("");
+            when(amapMapService.isConfigured()).thenReturn(true);
+            POIInfo poi = POIInfo.builder().id("a-001").name("西湖").build();
+            when(amapMapService.searchPoi("西湖", "杭州", true)).thenReturn(List.of(poi));
+
+            List<POIInfo> result = mapDispatcher.searchPoiUnified("西湖", "杭州", true);
+
+            assertThat(result).hasSize(1);
+            verifyNoInteractions(tencentMapService);
+        }
+
+        @Test
+        @DisplayName("Only amap configured reports amap as effective provider")
+        void effectiveProvider_onlyAmapConfigured_returnsAmap() {
+            when(appSettings.getGoogleMapsApiKey()).thenReturn("");
+            when(appSettings.getTencentMapsKey()).thenReturn("");
+            when(amapMapService.isConfigured()).thenReturn(true);
+
+            assertThat(mapDispatcher.getMapProvider()).isEqualTo("amap");
+            assertThat(mapDispatcher.getEffectiveMapProvider()).isEqualTo("amap");
+        }
+    }
 }
